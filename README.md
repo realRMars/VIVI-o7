@@ -4,13 +4,13 @@
 
 > **Source only.** The ZIP contains the files we changed and the measurements. It has no executable, installer, game data or vendor DLLs. Double-clicking a Rust file will, at best, open a text editor.
 
-## 534 candidate · The paperwork got faster. The traffic has yet to comment.
+## 534 candidate · The paperwork got faster. The traffic filed a complaint.
 
-**Offline checks complete. Driving results pending.** For the last measured version, see [v533](https://github.com/realRMars/VIVI-o7/releases/tag/v533). This branch contains the 534 source changes against LarpCity v1.3.1. The linked v533 download and the comparison data below are for the earlier build.
+**[534 drive results](https://github.com/realRMars/VIVI-o7/blob/main/findings/534.md)** · Busy FPS rose from 19.81 to 20.34, but dense scenes hitched more often. The latest release remains [v533](https://github.com/realRMars/VIVI-o7/releases/tag/v533). This branch contains the 534 source changes against LarpCity v1.3.1. The linked v533 download and the comparison data below are for the earlier build.
 
 ### Where we looked
 
-Three long-frame intervals in 533 had buffer-send peaks between 48 and 88 ms. A fourth included a 152 ms texture staging allocation. The peaks can come from different frames in the same interval. We need the next drive to narrow that down.
+Three long-frame intervals in 533 had buffer-send peaks between 48 and 88 ms. A fourth included a 152 ms texture staging allocation. The peaks can come from different frames in the same interval. In 534 the longest buffer-send spike fell to 19.39 ms. Texture stalls remain.
 
 - A full fed-heap drain now updates each staging arena once. Partial drains still account for each piece. Uploads and readbacks keep their order and reuse the original list allocation where possible.
 - Mip workers can share a texture allocation in progress. A worker asks to wait up to 4 ms, then checks for room again. The submission path and late readers can continue independently. Even the driver has to take a number.
@@ -20,7 +20,7 @@ Three long-frame intervals in 533 had buffer-send peaks between 48 and 88 ms. A 
 
 1,630 workspace tests passed, 69 were ignored in that pass, and 12 hardware cases passed separately on the RTX 3070 Laptop. The first mesh check lacked its synthetic input path. It passed after the fixture directory was supplied. A separate RT flag check passed too.
 
-The old and new accounting paths agreed across 4,096 synthetic batches representing 7,717,865 cuts. For 11,758 one-cut entries across six active arenas in 48 slots, the median CPU time for accounting alone went from 15.3 microseconds to about 0.1 microseconds over 400 paired samples. The smaller number is near the timer’s resolution. **About 0.015 ms saved here cannot explain a 48 ms hitch.** This tests bookkeeping alone. Real FPS, memory use, audio and hitching still need a comparable drive.
+The old and new accounting paths agreed across 4,096 synthetic batches representing 7,717,865 cuts. For 11,758 one-cut entries across six active arenas in 48 slots, the median CPU time for accounting alone went from 15.3 microseconds to about 0.1 microseconds over 400 paired samples. The smaller number is near the timer’s resolution. **About 0.015 ms saved here cannot explain a 48 ms hitch.** This tests bookkeeping alone. See the drive results above for real FPS, memory and hitches. Audio quality was not measured.
 
 ---
 
