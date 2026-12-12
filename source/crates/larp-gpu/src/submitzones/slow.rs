@@ -117,6 +117,10 @@ pub(crate) enum Part {
     MipBudget, MipCopies, MipPublish, TextureEvents, OpenBuffers,
     MipLock, MipTrim, MipCard, MipHeap, MipTake,
     MipOpen, MipResolve, MipRecord, MipExecute,
+    FeedLock, FeedDrain, BufferPieces, BufferOwned, BufferSplit,
+    BufferFeed, BufferTiles, BufferPack, BufferPlan, BufferList,
+    BufferRecord, BufferExecute, BufferSignal, BufferRetire, BufferReadback,
+    BufferSparse, BufferFallback,
     EventTake, EventReads, EventWait, EventSubmit, EventMirrors, EventFlips, EventLinger,
 }
 
@@ -124,10 +128,24 @@ const PARTS: [Part; Part::EventLinger as usize + 1] = [
     Part::MipBudget, Part::MipCopies, Part::MipPublish, Part::TextureEvents, Part::OpenBuffers,
     Part::MipLock, Part::MipTrim, Part::MipCard, Part::MipHeap, Part::MipTake,
     Part::MipOpen, Part::MipResolve, Part::MipRecord, Part::MipExecute,
+    Part::FeedLock, Part::FeedDrain, Part::BufferPieces, Part::BufferOwned, Part::BufferSplit,
+    Part::BufferFeed, Part::BufferTiles, Part::BufferPack, Part::BufferPlan, Part::BufferList,
+    Part::BufferRecord, Part::BufferExecute, Part::BufferSignal, Part::BufferRetire, Part::BufferReadback,
+    Part::BufferSparse, Part::BufferFallback,
     Part::EventTake, Part::EventReads, Part::EventWait, Part::EventSubmit,
     Part::EventMirrors, Part::EventFlips, Part::EventLinger,
 ];
 static PART_US: [AtomicU64; PARTS.len()] = [const { AtomicU64::new(0) }; PARTS.len()];
+// Keep the size of a slow upload with its own wall time. This one
+// atomic saturates at 16.78 s, 1,048,575 copies and just under 1 GiB.
+// A tie in microseconds favours the larger copy count, then bytes.
+static BUFFERS: AtomicU64 = AtomicU64::new(0);
+const FIELD: u64 = 0xF_FFFF;
+
+fn upload_peak(us: u64, copies: usize, bytes: u64) -> u64 {
+    (us.min(0xFF_FFFF) << 40) | ((copies as u64).min(FIELD) << 20) | bytes.div_ceil(1024).min(FIELD)
+}
+
 // Keep the slowest mirror loop and its own slot count together. A peak
 // from a different batch cannot supply the count during a racing report.
 static MIRRORS: AtomicU64 = AtomicU64::new(0);
@@ -175,6 +193,16 @@ impl TextureClock {
         }
     }
 
+    // No extra walk to sum bytes on a normal submission.
+    pub(crate) fn buffer_batch(&self, copies: usize, bytes: impl FnOnce() -> u64) {
+        if copies != 0 && let Some(start) = self.0 {
+            let us = now().saturating_sub(start);
+            if us >= MIN_US {
+                BUFFERS.fetch_max(upload_peak(us, copies, bytes()), Relaxed);
+            }
+        }
+    }
+
     pub(crate) fn finish(&mut self, part: Part) {
         if let Some(start) = &mut self.0 {
             let end = now();
@@ -199,6 +227,11 @@ pub(crate) fn report() {
         if us > 0 {
             let _ = write!(line, " {part:?}={us}");
         }
+    }
+    let batch = BUFFERS.swap(0, Relaxed);
+    if batch != 0 {
+        let _ = write!(line, " buffer_batch_us={} buffer_copies={} buffer_kib={}",
+            batch >> 40, (batch >> 20) & FIELD, batch & FIELD);
     }
     let paired = MIRRORS.swap(0, Relaxed);
     if paired != 0 {
@@ -252,6 +285,16 @@ mod tests {
             }));
             assert_eq!((calls, value, timer.0), (1, 42, start));
         }
+    }
+
+    #[test]
+    fn buffer_size_follows_the_slowest_batch_without_wrapping() {
+        let peak = upload_peak(7000, 13, 1025).max(upload_peak(6999, usize::MAX, u64::MAX));
+        assert_eq!((peak >> 40, (peak >> 20) & FIELD, peak & FIELD), (7000, 13, 2));
+        assert!(upload_peak(7000, 14, 0) > peak);
+        assert_eq!(upload_peak(u64::MAX, usize::MAX, u64::MAX), u64::MAX);
+        TextureClock(None).buffer_batch(1, || panic!("disabled"));
+        TextureClock(Some(1)).buffer_batch(0, || panic!("empty"));
     }
 
     #[test]

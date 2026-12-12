@@ -1,5 +1,16 @@
 //! Stream a single run directly when the input already proves its order and disjointness.
 
+/// Preserve relative order on both sides. An all-upload or all-readback
+/// batch keeps its allocation and needs no second buffer. Mixed batches
+/// compact one side in place, moving only the other side into a new Vec.
+pub(super) fn separate<T>(mut items: Vec<T>, selected: impl Fn(&T) -> bool) -> (Vec<T>, Vec<T>) {
+    let Some(first) = items.first().map(&selected) else {
+        return (Vec::new(), items);
+    };
+    let other = items.extract_if(1.., |item| selected(item) != first).collect();
+    if first { (items, other) } else { (other, items) }
+}
+
 /// Destination and source identity, byte offsets, length and accounting class.
 pub(super) type Info = (usize, usize, u64, u64, u64, usize);
 
@@ -111,6 +122,28 @@ fn send(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn readbacks_and_uploads_keep_order_and_share_the_original_capacity() {
+        for n in 0..=12 {
+            for mask in 0..(1usize << n) {
+                let items: Vec<usize> = (0..n).collect();
+                let ptr = items.as_ptr();
+                let yes = |&i: &usize| mask & (1 << i) != 0;
+                let expected: (Vec<_>, Vec<_>) = (0..n).partition(yes);
+                let calls = std::cell::Cell::new(0);
+                let (read, up) = separate(items, |item| {
+                    calls.set(calls.get() + 1);
+                    yes(item)
+                });
+                assert_eq!(calls.get(), n);
+                assert!(read.as_ptr() == ptr || up.as_ptr() == ptr);
+                if read.is_empty() { assert_eq!(read.capacity(), 0); }
+                if up.is_empty() { assert_eq!(up.capacity(), 0); }
+                assert_eq!((read, up), expected);
+            }
+        }
+    }
+
     fn sequence(v: &[Info], fast: bool, batch: bool) -> Vec<Vec<(usize, u64)>> {
         let fallback = || super::super::plan_copy_runs(v.len(), fast && batch, |i| (v[i].0, v[i].2, v[i].4));
         let mut p = if fast {

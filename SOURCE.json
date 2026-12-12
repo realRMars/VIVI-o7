@@ -1,16 +1,9 @@
 {
   "name": "VIVI o7",
-  "revision": 533,
+  "revision": 534,
   "upstream": "https://github.com/larpcity/larp",
   "upstream_commit": "01a5913403c77f5f86823079791e963f92998daf",
-  "source_revision": "75b653f5446b7645b6605f9e686ce19c6ebd2063",
-  "post_benchmark_hud": [
-    "crates/larp-gpu/src/overlay.rs",
-    "crates/larp-gpu/src/overlay/painted/paint.rs",
-    "crates/larp-gpu/src/overlay/painted/small.rs",
-    "crates/larp-gpu/src/overlay/panels.rs",
-    "crates/larp-gpu/src/pipeline/make.rs"
-  ],
+  "source_revision": "0c58632e411aa0dfa76fc58a0ece15887b096e82",
   "modified": "2026-12-12",
   "license": "GPL-3.0-or-later",
   "files": [
@@ -101,7 +94,7 @@
     },
     {
       "path": "crates/larp-gpu/src/heapfeed.rs",
-      "sha256": "4FC5C74DCEE1D085992C145100EC5047770A07B04B43FE5AF1A5D654B4E5716D",
+      "sha256": "E034B9DEE2B870F44704C5A095E7D4D8650617312D013D65B79DD054018EDDA3",
       "role": "modified source or documentation"
     },
     {
@@ -111,12 +104,12 @@
     },
     {
       "path": "crates/larp-gpu/src/host.rs",
-      "sha256": "C4395B318F512DFFAED79881388B63531874AA1E947FC74FE3BBDE3F47D008CF",
+      "sha256": "C8B1DC482F95A1C09894DC4D355DD025E030E59B143FB15D805915E6020CCA2E",
       "role": "modified source or documentation"
     },
     {
       "path": "crates/larp-gpu/src/host/copy_stream.rs",
-      "sha256": "56E47931B97237F8358B4F66A53AEB7F14A3C700EB32F57E4DB948ED2C2A56E8",
+      "sha256": "6B32B8D7F87D24FCC0EFA55BE5F9B2BF991F19F42111638CDBF296BD67F61E3F",
       "role": "modified source or documentation"
     },
     {
@@ -270,18 +263,23 @@
       "role": "modified source or documentation"
     },
     {
+      "path": "crates/larp-gpu/src/staging.rs",
+      "sha256": "C13487B3FE70EBD765D1F5E744D1A879A32D6279120699AA33CA55F3721B5EE2",
+      "role": "modified source or documentation"
+    },
+    {
       "path": "crates/larp-gpu/src/submitzones.rs",
       "sha256": "349505E41BA43FEDD01C79E3FEC64BCB2DB1CAD6EB686EDB4E160D09D8540943",
       "role": "modified source or documentation"
     },
     {
       "path": "crates/larp-gpu/src/submitzones/slow.rs",
-      "sha256": "F0713CF9E361A45569885DC2574FFBE4964FEBC38916A6635755653B60705511",
+      "sha256": "3DD4D7ABEE27E745003137B2EDFC91EBE92EB08F7907777B842C1BB036DD180D",
       "role": "modified source or documentation"
     },
     {
       "path": "crates/larp-gpu/src/texevents.rs",
-      "sha256": "31A0A11B7C1D07E1408D5E67E74ACA106E386142EA4E91008B6FE8E7AE3299A0",
+      "sha256": "EAAF8D68FCDE773DA877A601D6B702477EFC7940D0401A6ECEC86CFE9BEE759D",
       "role": "modified source or documentation"
     },
     {
@@ -291,7 +289,7 @@
     },
     {
       "path": "crates/larp-gpu/src/texevents/upload_pool.rs",
-      "sha256": "9222221ADD96EFEF050DD3D65197395D240CC4F1F7A2C79F061EB585825EAD69",
+      "sha256": "7443412FC0549A45D44D0CC19C698446B2998BF0C6187ED9DEA80E754D7D28DF",
       "role": "modified source or documentation"
     },
     {
@@ -344,5 +342,7 @@
       "sha256": "8F840B5F019CDA67C616F3C2C6D280DB4A7642B6C9FDD736011ED7FD5E794F2C",
       "role": "modified source or documentation"
     }
-  ]
+  ],
+  "status": "Offline candidate. Gameplay pending.",
+  "measured_revision": 533
 }

@@ -1007,6 +1007,7 @@ fn read_late(late: &Late, by_drain: bool) {
     let memory = footprints.and_then(|f| {
         upload_then(
             f.total,
+            false, // A drain can join the late reader, so neither waits for mip workers.
             // A release may have dropped it while the host texture was made
             // (no lock held): no memory is cut and nothing reserved then.
             |q| q.may_reserve(matches!(*late.state(), Bytes::Reading), by_drain, f.total),
@@ -1133,8 +1134,9 @@ pub(crate) fn upload_line() {
     let [early, misses, limited, pending] = early::report();
     let (extended, gaps) = crate::descriptor::history::report();
     tracing::info!(target: "larp_gpu::host",
-        "texture staging: installed {} reused {} raced {} trimmed {} dedicated {} pooled {} MiB create {} us longest {} us; mip preparation used {early} missed {misses} limited {limited} pending {pending}; descriptor ranges extended {extended} gaps {gaps}",
+        "texture staging: installed {} reused {} raced {} trimmed {} dedicated {} pooled {} MiB create {} us longest {} us; mip preparation used {early} missed {misses} limited {limited} pending {pending}; descriptor ranges extended {extended} gaps {gaps}; arena gate joined {} saved {} bypass {} max wait {} us",
         c.installed, c.reused, c.raced, c.trimmed, c.dedicated, retained * (ARENA >> 20), c.create_us, c.longest_us,
+        c.joined, c.saved, c.bypass, c.wait_us,
     );
 }
 
@@ -1265,7 +1267,7 @@ impl Queue {
 /// with the new memory, which replaces the arena only if it still lacks
 /// room (another cut may have made one meanwhile; the spare is let go after
 /// the lock).
-fn upload_then<R>(len: u64, may: impl Fn(&Queue) -> bool, then: impl FnOnce(&mut Queue, Cut) -> R) -> Option<R> {
+fn upload_then<R>(len: u64, can_wait: bool, may: impl Fn(&Queue) -> bool, then: impl FnOnce(&mut Queue, Cut) -> R) -> Option<R> {
     let want = {
         let mut g = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
         let q = g.get_or_insert_with(Queue::default);
@@ -1277,8 +1279,30 @@ fn upload_then<R>(len: u64, may: impl Fn(&Queue) -> bool, then: impl FnOnce(&mut
             Err(want) => want,
         }
     };
+    // Run 533 saw several spare arenas in one reporting interval. Only
+    // misses for a shared arena compete. Repeat both the admission check
+    // and the cut after the gap, before asking the driver for another one.
+    static CREATING: upload_pool::Creation = upload_pool::Creation::new();
+    let shared = matches!(want, Want::Arena);
+    let before_claim = (shared && crate::cardzones::times()).then(std::time::Instant::now);
+    let claim = shared.then(|| CREATING.claim(can_wait));
+    if let Some(c) = &claim {
+        let wait = before_claim.map_or(0, |at| at.elapsed().as_micros() as u64);
+        let mut g = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+        let q = g.get_or_insert_with(Queue::default);
+        q.arenas.counts.wait_us = q.arenas.counts.wait_us.max(wait);
+        q.arenas.counts.joined += u64::from(c.joined);
+        if !may(q) {
+            return None;
+        }
+        if let Ok((cut, _)) = q.cut(len, None) {
+            q.arenas.counts.saved += 1;
+            return Some(then(q, cut));
+        }
+        q.arenas.counts.bypass += u64::from(c.bypass);
+    }
     let start = crate::cardzones::times().then(std::time::Instant::now);
-    let made = make_upload(want)?;
+    let made = make_upload(want);
     let us = start.map_or(0, |at| at.elapsed().as_micros() as u64);
     let mut g = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
     let q = g.get_or_insert_with(Queue::default);
@@ -1286,12 +1310,16 @@ fn upload_then<R>(len: u64, may: impl Fn(&Queue) -> bool, then: impl FnOnce(&mut
     q.arenas.counts.longest_us = q.arenas.counts.longest_us.max(us);
     if !may(q) {
         drop(g);
+        drop(claim);
         drop(made);
         return None;
     }
-    let (cut, spare) = q.cut(len, Some(made)).ok()?;
+    // Even on failure, a racing nonblocking caller may have installed
+    // usable memory. The claim releases on every exit, including unwind.
+    let (cut, spare) = q.cut(len, made).ok()?;
     let r = then(q, cut);
     drop(g);
+    drop(claim);
     drop(spare);
     Some(r)
 }
@@ -2822,7 +2850,8 @@ pub(crate) fn slots_showing_batch(addresses: &[u64]) -> Vec<u64> {
 /// `len` bytes of the upload memory the registry's copies are cut from: the
 /// buffer, the offset in it, where the CPU writes them (`crate::mips`).
 pub(crate) fn upload_memory(len: u64) -> Option<Cut> {
-    upload_then(len, |_| true, |_, cut| cut)
+    // Mip detiling runs outside the mip registry and drain locks.
+    upload_then(len, true, |_| true, |_, cut| cut)
 }
 
 /// The memory `[start, start + len)` holds no texture any more: the entries
@@ -3522,7 +3551,7 @@ fn feed_made(
         for (resource, kind, host, layout, f, _) in jobs {
             // A host copy fed already that misses an event keeps the last
             // one's contents: counted apart.
-            let Some((buffer, offset, data)) = upload_then(f.total, |_| true, |_, cut| cut) else {
+            let Some((buffer, offset, data)) = upload_then(f.total, false, |_| true, |_, cut| cut) else {
                 add(if host.fed() { EVENT_LOST } else { counts.left + kind }, 1);
                 continue;
             };

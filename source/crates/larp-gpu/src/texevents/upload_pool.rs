@@ -3,9 +3,67 @@
 //! the same Arc for a mapping. Only exclusive ownership allows a rewind.
 //! The queue serialises cuts, never the work that fills or consumes one.
 
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::ThreadId;
 
 use super::ARENA;
+
+/// Serialise speculative arena creation after a miss. Neither this mutex
+/// nor QUEUE is held in the driver. The drain and callers it can join
+/// keep the original allocation path when someone else owns the claim.
+pub(super) struct Creation {
+    owner: Mutex<Option<ThreadId>>,
+    ready: Condvar,
+}
+
+pub(super) struct Claim<'a> {
+    gate: &'a Creation,
+    pub joined: bool,
+    pub bypass: bool,
+}
+
+impl Creation {
+    pub const fn new() -> Self {
+        Self { owner: Mutex::new(None), ready: Condvar::new() }
+    }
+
+    /// Call outside QUEUE. Always retry the cut after claiming, even if
+    /// nobody was waiting when we got here. A creator may have finished
+    /// since the original miss. Never wait on our own driver callback.
+    pub fn claim(&self, can_wait: bool) -> Claim<'_> {
+        // Bound speculative waiting to the existing slow-stage threshold.
+        // A delayed driver call must not hold back every texture producer.
+        self.claim_for(can_wait, std::time::Duration::from_millis(4))
+    }
+
+    fn claim_for(&self, can_wait: bool, limit: std::time::Duration) -> Claim<'_> {
+        let id = std::thread::current().id();
+        let mut owner = self.owner.lock().unwrap_or_else(|e| e.into_inner());
+        let busy = owner.is_some();
+        if busy && (!can_wait || *owner == Some(id)) {
+            return Claim { gate: self, joined: false, bypass: true };
+        }
+        if busy {
+            let (next, _) = self.ready.wait_timeout_while(owner, limit, |v| v.is_some())
+                .unwrap_or_else(|e| e.into_inner());
+            owner = next;
+            if owner.is_some() {
+                return Claim { gate: self, joined: true, bypass: true };
+            }
+        }
+        *owner = Some(id);
+        Claim { gate: self, joined: busy, bypass: false }
+    }
+}
+
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        if !self.bypass {
+            *self.gate.owner.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            self.gate.ready.notify_one();
+        }
+    }
+}
 
 pub(super) struct Arena<T> {
     pub buffer: Arc<T>,
@@ -22,6 +80,10 @@ pub(super) struct Counts {
     pub dedicated: u64,
     pub create_us: u64,
     pub longest_us: u64,
+    pub joined: u64,
+    pub saved: u64,
+    pub bypass: u64,
+    pub wait_us: u64,
 }
 
 pub(super) struct Pool<T> {
@@ -145,5 +207,90 @@ mod tests {
         for (i, entry) in held.iter().enumerate() {
             assert_eq!(**entry, i + 1);
         }
+    }
+}
+
+#[cfg(test)]
+mod creation_tests {
+    use super::Creation;
+    use std::sync::{Barrier, Mutex};
+    use std::thread;
+
+    #[test]
+    fn simultaneous_misses_can_share_one_creation() {
+        let gate = Creation::new();
+        let missed = Barrier::new(8);
+        let available = Mutex::new(0);
+        let made = Mutex::new(0);
+        thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    let empty = *available.lock().unwrap() == 0;
+                    missed.wait();
+                    assert!(empty);
+                    let claim = gate.claim_for(true, std::time::Duration::from_secs(5));
+                    assert!(!claim.bypass);
+                    // Mirror a cut retry with space for eight cuts. The
+                    // simulated creation runs outside the pool lock.
+                    let needs_page = *available.lock().unwrap() == 0;
+                    if needs_page {
+                        *made.lock().unwrap() += 1;
+                        *available.lock().unwrap() = 8;
+                    }
+                    *available.lock().unwrap() -= 1;
+                });
+            }
+        });
+        assert_eq!(*made.lock().unwrap(), 1);
+        assert_eq!(*available.lock().unwrap(), 0);
+    }
+
+    #[test]
+    fn drain_and_reentrant_calls_do_not_wait_or_release_the_owner() {
+        let gate = Creation::new();
+        let owner = gate.claim(true);
+        assert!(!owner.bypass);
+        assert!(gate.claim(true).bypass);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                let drain = gate.claim(false);
+                assert!(drain.bypass && !drain.joined);
+            });
+        });
+        assert!(gate.claim(false).bypass);
+        drop(owner);
+        assert!(!gate.claim(false).bypass);
+    }
+
+    #[test]
+    fn expired_join_cannot_steal_the_creation_claim() {
+        let gate = Creation::new();
+        let owner = gate.claim(true);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                let join = gate.claim_for(true, std::time::Duration::ZERO);
+                assert!(join.joined && join.bypass);
+            });
+        });
+        assert!(gate.claim(false).bypass);
+        drop(owner);
+        assert!(!gate.claim(false).bypass);
+    }
+
+    #[test]
+    fn cancellation_and_unwind_release_the_creation_claim() {
+        let gate = Creation::new();
+        let cancelled = || {
+            let _claim = gate.claim(true);
+            None::<()>
+        };
+        assert!(cancelled().is_none());
+        assert!(!gate.claim(false).bypass);
+        let result = std::panic::catch_unwind(|| {
+            let _claim = gate.claim(true);
+            panic!("simulated arena creation failure");
+        });
+        assert!(result.is_err());
+        assert!(!gate.claim(false).bypass);
     }
 }

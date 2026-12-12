@@ -59,6 +59,7 @@ use windows::Win32::Graphics::Direct3D12::ID3D12Resource;
 use crate::host::{CopyClass, CopyRef};
 use crate::shadow::Shadow;
 use crate::staging::{Made, Piece, Staging, Want};
+use crate::submitzones::slow::{Part, TextureClock};
 
 /// What the title's announcement was (for the counts only).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,8 +193,8 @@ pub(crate) struct Queued {
     pub(crate) arena: Option<usize>,
     pub(crate) at: u64,
     pub(crate) len: u64,
-    /// Number of [`Staging`] arena cuts coalesced into this copy, so
-    /// [`Staging::taken`] decrements `waiting` once per cut.
+    /// Cuts merged into this copy, bounded by [`can_coalesce_span`].
+    /// The arena already counts all cuts, including the merged ones.
     pieces: u32,
 }
 
@@ -1752,35 +1753,56 @@ pub(crate) fn queued() -> bool {
     QUEUED.load(Ordering::Acquire)
 }
 
-/// Invokes `on_taken(arena)` once per original staging cut represented by
-/// `queued` (accounting for coalesced [`Queued::pieces`]).
+/// Reference count by queue order for the coalescing tests. Production
+/// drains the whole feed and never walks the copies for accounting.
+#[cfg(test)]
 fn take_queued_pieces<T>(
     queued: &[T],
     mut arena_and_pieces: impl FnMut(&T) -> (Option<usize>, u32),
-    mut on_taken: impl FnMut(Option<usize>),
+    mut on_taken: impl FnMut(usize, u64),
 ) {
+    let mut current = None;
+    let mut count = 0u64;
     for q in queued {
         let (arena, pieces) = arena_and_pieces(q);
-        for _ in 0..pieces {
-            on_taken(arena);
+        if pieces == 0 {
+            continue;
         }
+        if current != arena {
+            if let Some(i) = current {
+                on_taken(i, count);
+            }
+            current = arena;
+            count = 0;
+        }
+        count = count.saturating_add(u64::from(pieces));
+    }
+    if let Some(i) = current {
+        on_taken(i, count);
     }
 }
 
 /// Drains queued fed-heap copies for submission `number` so `Host::submit`
 /// can batch them with disjoint `small_send` copies in one `copy_send` call.
 pub(crate) fn take_for_send(number: u64) -> Option<(Vec<Queued>, ID3D12Resource)> {
-    let (queued, buffer) = {
+    let mut clock = TextureClock::start();
+    let batch = {
         let mut feed = feed();
+        clock.finish(Part::FeedLock);
         QUEUED.store(false, Ordering::Release);
         if feed.queued.is_empty() {
-            return None;
+            None
+        } else {
+            let queued = std::mem::take(&mut feed.queued);
+            // Feed::queue cuts and enqueues under this same lock. We took
+            // the entire queue, so every pending arena cut belongs to this
+            // submission. Standalone buffers still retire after the copy.
+            feed.staging.taken_full_feed(number);
+            feed.heap.as_ref().map(|heap| (queued, heap.shadow.buffer.clone()))
         }
-        let queued = std::mem::take(&mut feed.queued);
-        take_queued_pieces(&queued, |q| (q.arena, q.pieces), |arena| feed.staging.taken(arena, number));
-        let heap = feed.heap.as_ref()?;
-        (queued, heap.shadow.buffer.clone())
     };
+    clock.finish(Part::FeedDrain);
+    let (queued, buffer) = batch?;
     // Sorting this batch a second time only feeds the heapfeed INFO line.
     if crate::cardzones::times() && tracing::enabled!(tracing::Level::INFO) {
         lie(&queued);
@@ -1793,20 +1815,7 @@ pub(crate) fn take_for_send(number: u64) -> Option<(Vec<Queued>, ID3D12Resource)
 /// pieces taken by `number`. The submission's queue goes behind them where
 /// its lists are sent (`Host::behind_copies`).
 pub(crate) fn send(host: &crate::host::Host, number: u64) {
-    let (queued, buffer) = {
-        let mut feed = feed();
-        QUEUED.store(false, Ordering::Release);
-        if feed.queued.is_empty() {
-            return;
-        }
-        let queued = std::mem::take(&mut feed.queued);
-        take_queued_pieces(&queued, |q| (q.arena, q.pieces), |arena| feed.staging.taken(arena, number));
-        let Some(heap) = &feed.heap else { return };
-        (queued, heap.shadow.buffer.clone())
-    };
-    if crate::cardzones::times() && tracing::enabled!(tracing::Level::INFO) {
-        lie(&queued);
-    }
+    let Some((queued, buffer)) = take_for_send(number) else { return };
     // Borrow both destination (`&buffer`) and source (`&q.buffer`) via `CopyRef`
     // so `copy_send_refs` performs zero per-copy COM AddRef/Release traffic.
     let copies: Vec<CopyRef<'_>> = queued
@@ -1946,9 +1955,8 @@ mod tests {
 
     #[test]
     fn staging_taken_decremented_once_per_coalesced_cut() {
-        // Mirrors `Staging::cut_current` (+1 waiting per cut) and `Staging::taken`
-        // (-1 waiting per call) across 2 arenas plus standalone (`arena: None`) cuts,
-        // exercising the exact `take_queued_pieces` drain helper used by `take_for_send` and `send`.
+        // Every original cut must be counted even when copies are merged.
+        // Standalone buffers pass through for retirement without touching an arena.
         struct Entry {
             arena: Option<usize>,
             offset: u64,
@@ -2010,23 +2018,47 @@ mod tests {
         assert_eq!(queued[3].pieces, 1);
         assert_eq!(waiting, [5, 6]);
 
-        let mut taken_per_arena = [0u32; 2];
-        let mut taken_none = 0u32;
+        let mut taken = Vec::new();
         take_queued_pieces(
             &queued,
             |e| (e.arena, e.pieces),
-            |arena| match arena {
-                Some(i) => {
-                    assert!(waiting[i] > 0, "Staging::taken underflow on arena {i}");
-                    waiting[i] -= 1;
-                    taken_per_arena[i] += 1;
-                }
-                None => taken_none += 1,
+            |i, count| {
+                waiting[i] = waiting[i].checked_sub(u32::try_from(count).unwrap()).unwrap();
+                taken.push((i, count));
             },
         );
         assert_eq!(waiting, [0, 0]);
-        assert_eq!(taken_per_arena, cuts_per_arena);
-        assert_eq!(taken_none, standalone_cuts);
+        assert_eq!(taken, [(0, u64::from(cuts_per_arena[0])), (1, u64::from(cuts_per_arena[1]))]);
+        assert_eq!(queued.iter().filter(|e| e.arena.is_none()).count(), standalone_cuts as usize);
+    }
+
+    #[test]
+    fn arena_runs_preserve_queue_order_and_wide_counts() {
+        let queue = [
+            (Some(2), u32::MAX),
+            (Some(2), 3),
+            (None, 1),
+            (Some(2), 4),
+            (Some(1), 1),
+            (Some(1), 6),
+            (Some(2), 2),
+            (Some(0), 0),
+        ];
+        let mut seen = Vec::new();
+        let mut taken = Vec::new();
+        take_queued_pieces(
+            &queue,
+            |entry| {
+                seen.push(*entry);
+                *entry
+            },
+            |i, count| taken.push((i, count)),
+        );
+        assert_eq!(seen, queue);
+        assert_eq!(taken, [(2, u64::from(u32::MAX) + 3), (2, 4), (1, 7), (2, 2)]);
+        for empty in [&queue[..0], &queue[2..3], &queue[7..]] {
+            take_queued_pieces(empty, |entry| *entry, |_, _| panic!("no arena cuts"));
+        }
     }
 
     #[test]

@@ -4,12 +4,32 @@
 
 > **Source only.** The ZIP contains the files we changed and the measurements. It has no executable, installer, game data or vendor DLLs. Double-clicking a Rust file will, at best, open a text editor.
 
+## 534 candidate · The paperwork got faster. The traffic has yet to comment.
+
+**Offline checks complete. Driving results pending.** For the last measured version, see [v533](https://github.com/realRMars/VIVI-o7/releases/tag/v533). This branch contains the 534 source changes against LarpCity v1.3.1. The linked v533 download and the comparison data below are for the earlier build.
+
+### Where we looked
+
+Three long-frame intervals in 533 had buffer-send peaks between 48 and 88 ms. A fourth included a 152 ms texture staging allocation. The peaks can come from different frames in the same interval. We need the next drive to narrow that down.
+
+- A full fed-heap drain now updates each staging arena once. Partial drains still account for each piece. Uploads and readbacks keep their order and reuse the original list allocation where possible.
+- Mip workers can share a texture allocation in progress. A worker asks to wait up to 4 ms, then checks for room again. The submission path and late readers can continue independently. Even the driver has to take a number.
+- The existing interval report splits buffer collection, lock waits, planning, recording, queue calls, signalling, cleanup, readbacks and sparse mappings. It pairs time, copy count and KiB from the same slow upload. The lime HUD is included.
+
+### What we verified
+
+1,630 workspace tests passed, 69 were ignored in that pass, and 12 hardware cases passed separately on the RTX 3070 Laptop. The first mesh check lacked its synthetic input path. It passed after the fixture directory was supplied. A separate RT flag check passed too.
+
+The old and new accounting paths agreed across 4,096 synthetic batches representing 7,717,865 cuts. For 11,758 one-cut entries across six active arenas in 48 slots, the median CPU time for accounting alone went from 15.3 microseconds to about 0.1 microseconds over 400 paired samples. The smaller number is near the timer’s resolution. **About 0.015 ms saved here cannot explain a 48 ms hitch.** This tests bookkeeping alone. Real FPS, memory use, audio and hitching still need a comparable drive.
+
+---
+
 ### What you need
 
 | If you want to… | You’ll need |
 | --- | --- |
 | Read the results | [The findings](FINDINGS.md) and [the numbers](benchmark.json). No GPU required. |
-| Build v533 | The full [LarpCity v1.3.1 source at `01a59134`](https://github.com/larpcity/larp/tree/01a5913403c77f5f86823079791e963f92998daf) plus the changed files in [`source/`](source/). The paths match that revision. The test build used Rust 1.98.1 for Windows x64 MSVC, Cargo, Visual Studio C++ Build Tools and the Windows SDK with `dxc.exe`. |
+| Build this candidate | The full [LarpCity v1.3.1 source at `01a59134`](https://github.com/larpcity/larp/tree/01a5913403c77f5f86823079791e963f92998daf) plus the changed files in [`source/`](source/). The paths match that revision. The test build used Rust 1.98.1 for Windows x64 MSVC, Cargo, Visual Studio C++ Build Tools and the Windows SDK with `dxc.exe`. |
 | Run a compiled build | 64-bit Windows, a DirectX 12 GPU and driver, the Visual C++ x64 runtime, the built executable and replacement shaders, and your own complete game files. Keep saves and settings separate from the rebuildable shader cache. |
 | Match our graphics | An NVIDIA RTX GPU with hardware ray tracing and the DLSS Super Resolution runtime (`nvngx_dlss.dll`). Our setup includes the D3D12 Agility runtime. The executable can fall back to Windows D3D12. Frame generation was off. FSR, DLSS frame generation and recording software aren't required for this profile. |
 
@@ -37,11 +57,11 @@ VIVI o7 is a Windows performance fork based on LarpCity. Our test machine has 8 
 
 Median dense-scene time waiting for submission fell from 4.91 to 2.45 ms. Within comparable draw-count bands, real FPS barely moved. Severe hitches remain. The test sessions covered 38.75 and 9.76 minutes of busy play. Dense means at least 6,500 draws per frame. Multiple long frames can share one interval. See [the comparison](FINDINGS.md) and [aggregate measurements](benchmark.json).
 
-### What is in the source package
+### What was in the v533 package
 
-This is a source-only set of changed files relative to [LarpCity v1.3.1](https://github.com/larpcity/larp/tree/01a5913403c77f5f86823079791e963f92998daf). The source directory uses upstream paths and includes changed files, license notices and the visual update. Unchanged upstream dependencies are outside the package. No local Git history, raw logs, saves, compiled programs, SDKs or game assets are distributed. The revision date is 12 December 2026.
+The v533 release was a source-only set of changed files relative to [LarpCity v1.3.1](https://github.com/larpcity/larp/tree/01a5913403c77f5f86823079791e963f92998daf). The v533 source directory uses upstream paths and includes changed files, license notices and the visual update. Unchanged upstream dependencies are outside the package. No local Git history, raw logs, saves, compiled programs, SDKs or game assets are distributed. The revision date is 12 December 2026.
 
-The measured o7 revision was 75b653f5, based on 9128b80e. The HUD update came afterwards. It adds lime progress and real FPS, and reserves the top fifth of the right side for status indicators. Five isolated Rust checks passed with a substitute drawing canvas. In-game clearance and a full build of the presentation update remain unverified. The performance changes were tested together.
+The measured o7 revision was 75b653f5, based on 9128b80e. The HUD update came afterwards. It adds lime progress and real FPS, and reserves the top fifth of the right side for status indicators. Five isolated Rust checks passed with a substitute drawing canvas. The 534 candidate builds with the HUD. In-game clearance remains unverified. The performance changes were tested together.
 
 The 533 replay matched data, copy order and final resource states across 2,133,000 modeled copies. An independent workload went from 711,000 barrier calls to 6,600. A workload in which every copy depended on the previous one kept all 711,000. The laws of causality survived the optimization.
 
