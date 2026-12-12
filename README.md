@@ -1,4 +1,20 @@
 # VIVI o7
+
+**Windows x64 · LarpCity performance fork · [v533 source changes](https://github.com/realRMars/VIVI-o7/releases/tag/v533) · [Results](FINDINGS.md) · [Report a run](https://github.com/realRMars/VIVI-o7/issues/new?template=play-report.md)**
+
+> **Source only.** The ZIP contains the files we changed and the measurements. It has no executable, installer, game data or vendor DLLs. Double-clicking a Rust file will, at best, open a text editor.
+
+### What you need
+
+| If you want to… | You’ll need |
+| --- | --- |
+| Read the results | [The findings](FINDINGS.md) and [the numbers](benchmark.json). No GPU required. |
+| Build v533 | The full [LarpCity v1.3.1 source at `01a59134`](https://github.com/larpcity/larp/tree/01a5913403c77f5f86823079791e963f92998daf) plus the changed files in [`source/`](source/). The paths match that revision. The test build used Rust 1.98.1 for Windows x64 MSVC, Cargo, Visual Studio C++ Build Tools and the Windows SDK with `dxc.exe`. |
+| Run a compiled build | 64-bit Windows, a DirectX 12 GPU and driver, the Visual C++ x64 runtime, the built executable and replacement shaders, and your own complete game files. Keep saves and settings separate from the rebuildable shader cache. |
+| Match our graphics | An NVIDIA RTX GPU with hardware ray tracing and the DLSS Super Resolution runtime (`nvngx_dlss.dll`). Our setup includes the D3D12 Agility runtime. The executable can fall back to Windows D3D12. Frame generation was off. FSR, DLSS frame generation and recording software aren't required for this profile. |
+
+We tested on an RTX 3070 Laptop. Minimum specs remain unverified. We measured **19.81 real FPS** over busy play and **17.94** in dense scenes. If you test a build, [report your run](https://github.com/realRMars/VIVI-o7/issues/new?template=play-report.md) and separate rendered FPS from generated frames.
+
 ## We found a queue. Naturally, it had a queue.
 
 The GPU asked for its next batch of work. The CPU was still getting the textures ready. In the grand tradition of video game development, we considered adding a loading screen. Instead, we let the buffer uploads leave early.
