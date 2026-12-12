@@ -1,0 +1,1463 @@
+{
+  "comparison": "VIVI o7 533 vs 534",
+  "frame_generation": false,
+  "methods": "Frames divided by summed seconds. Busy is at least 3000 draws after startup. Dense is at least 6500 draws. Same clock band is 1450 to 1600 MHz. Median of recorded interval values except rates, peaks and counts. Unsent and after_send are per-frame gap medians in ms from available reports. Groups overlap. Threshold counts are intervals containing one or more slow frames. Empty slow peaks are below 4 ms or absent. VRAM used is device-wide. Headroom uses the per-process graphics budget. Cumulative creation microseconds can overlap.",
+  "runs": {
+    "533": {
+      "exit_code": 0,
+      "gameplay_timer": false,
+      "frame_generation": false,
+      "session_seconds": 738.732,
+      "groups": {
+        "busy": {
+          "n": 114,
+          "frames": 11598,
+          "sec": 585.356,
+          "fps": 19.8136,
+          "draws": 5390.5,
+          "p95_ms": 59.55,
+          "max_ms": 370.6,
+          "prep_ms": 9.45,
+          "graphics_ms": 41.335,
+          "gaps_ms": 7.666,
+          "unsent": 2.115,
+          "unsent_n": 114,
+          "after_send": 4.172,
+          "after_send_n": 114,
+          "used_mib": 6673.0,
+          "private_mib": 18039.3711,
+          "working_set_mib": 10086.539,
+          "min_budget": 680,
+          "graphics_mhz": 1560.0,
+          "gpu_pct": 96.0,
+          "hitch_windows": {
+            "100": 18,
+            "150": 6,
+            "200": 4,
+            "250": 4,
+            "500": 0
+          },
+          "hitch_pct": {
+            "100": 15.79,
+            "150": 5.26,
+            "200": 3.51,
+            "250": 3.51,
+            "500": 0.0
+          },
+          "before_send_max_ms": 161.398,
+          "after_send_max_ms": 9.689,
+          "preparation": {
+            "used": 201881,
+            "missed": 3685,
+            "limited": 54578
+          },
+          "upload_staging": {
+            "installed": 36,
+            "reused": 1300,
+            "raced": 10,
+            "create_us": 208064,
+            "max_create_us": 152406
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 107,
+              "median_reported_us": 7008,
+              "max_us": 88416
+            },
+            "MipResolve": {
+              "reports": 76,
+              "median_reported_us": 8534.5,
+              "max_us": 29110
+            },
+            "MipRecord": {
+              "reports": 15,
+              "median_reported_us": 5422,
+              "max_us": 13031
+            },
+            "TextureSend": {
+              "reports": 98,
+              "median_reported_us": 11047.5,
+              "max_us": 66492
+            },
+            "EventMirrors": {
+              "reports": 34,
+              "median_reported_us": 6372.5,
+              "max_us": 66456
+            }
+          }
+        },
+        "dense": {
+          "n": 29,
+          "frames": 2673,
+          "sec": 148.999,
+          "fps": 17.9398,
+          "draws": 7083,
+          "p95_ms": 63.8,
+          "max_ms": 255.2,
+          "prep_ms": 11.1,
+          "graphics_ms": 45.15,
+          "gaps_ms": 8.144,
+          "unsent": 2.447,
+          "unsent_n": 29,
+          "after_send": 4.353,
+          "after_send_n": 29,
+          "used_mib": 6666.0,
+          "private_mib": 18253.8359,
+          "working_set_mib": 10214.6172,
+          "min_budget": 729,
+          "graphics_mhz": 1560.0,
+          "gpu_pct": 97.0,
+          "hitch_windows": {
+            "100": 5,
+            "150": 1,
+            "200": 1,
+            "250": 1,
+            "500": 0
+          },
+          "hitch_pct": {
+            "100": 17.24,
+            "150": 3.45,
+            "200": 3.45,
+            "250": 3.45,
+            "500": 0.0
+          },
+          "before_send_max_ms": 161.398,
+          "after_send_max_ms": 9.689,
+          "preparation": {
+            "used": 58140,
+            "missed": 1005,
+            "limited": 20710
+          },
+          "upload_staging": {
+            "installed": 15,
+            "reused": 336,
+            "raced": 7,
+            "create_us": 206445,
+            "max_create_us": 152406
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 29,
+              "median_reported_us": 7918,
+              "max_us": 19585
+            },
+            "MipResolve": {
+              "reports": 23,
+              "median_reported_us": 7511,
+              "max_us": 29110
+            },
+            "MipRecord": {
+              "reports": 6,
+              "median_reported_us": 5888.0,
+              "max_us": 7444
+            },
+            "TextureSend": {
+              "reports": 29,
+              "median_reported_us": 11007,
+              "max_us": 66492
+            },
+            "EventMirrors": {
+              "reports": 15,
+              "median_reported_us": 6466,
+              "max_us": 66456
+            }
+          }
+        },
+        "after_first_minute": {
+          "n": 107,
+          "frames": 10953,
+          "sec": 548.589,
+          "fps": 19.9658,
+          "draws": 5456,
+          "p95_ms": 59.0,
+          "max_ms": 255.2,
+          "prep_ms": 9.0,
+          "graphics_ms": 41.57,
+          "gaps_ms": 7.538,
+          "unsent": 2.02,
+          "unsent_n": 107,
+          "after_send": 4.09,
+          "after_send_n": 107,
+          "used_mib": 6679.0,
+          "private_mib": 17986.5273,
+          "working_set_mib": 10077.0586,
+          "min_budget": 680,
+          "graphics_mhz": 1545.0,
+          "gpu_pct": 97.0,
+          "hitch_windows": {
+            "100": 14,
+            "150": 2,
+            "200": 1,
+            "250": 1,
+            "500": 0
+          },
+          "hitch_pct": {
+            "100": 13.08,
+            "150": 1.87,
+            "200": 0.93,
+            "250": 0.93,
+            "500": 0.0
+          },
+          "before_send_max_ms": 161.398,
+          "after_send_max_ms": 9.689,
+          "preparation": {
+            "used": 195802,
+            "missed": 3477,
+            "limited": 53760
+          },
+          "upload_staging": {
+            "installed": 35,
+            "reused": 1177,
+            "raced": 10,
+            "create_us": 207997,
+            "max_create_us": 152406
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 100,
+              "median_reported_us": 6917.5,
+              "max_us": 19163
+            },
+            "MipResolve": {
+              "reports": 74,
+              "median_reported_us": 8642.0,
+              "max_us": 29110
+            },
+            "MipRecord": {
+              "reports": 15,
+              "median_reported_us": 5422,
+              "max_us": 13031
+            },
+            "TextureSend": {
+              "reports": 92,
+              "median_reported_us": 11339.0,
+              "max_us": 66492
+            },
+            "EventMirrors": {
+              "reports": 31,
+              "median_reported_us": 6279,
+              "max_us": 66456
+            }
+          }
+        },
+        "dense_same_clock_band": {
+          "n": 21,
+          "frames": 1936,
+          "sec": 107.838,
+          "fps": 17.9529,
+          "draws": 7094,
+          "p95_ms": 63.1,
+          "max_ms": 255.2,
+          "prep_ms": 10.6,
+          "graphics_ms": 45.22,
+          "gaps_ms": 8.143,
+          "unsent": 2.159,
+          "unsent_n": 21,
+          "after_send": 4.311,
+          "after_send_n": 21,
+          "used_mib": 6774.0,
+          "private_mib": 18907.1133,
+          "working_set_mib": 10714.1484,
+          "min_budget": 729,
+          "graphics_mhz": 1530.0,
+          "gpu_pct": 97.0,
+          "hitch_windows": {
+            "100": 5,
+            "150": 1,
+            "200": 1,
+            "250": 1,
+            "500": 0
+          },
+          "hitch_pct": {
+            "100": 23.81,
+            "150": 4.76,
+            "200": 4.76,
+            "250": 4.76,
+            "500": 0.0
+          },
+          "before_send_max_ms": 161.398,
+          "after_send_max_ms": 9.689,
+          "preparation": {
+            "used": 42690,
+            "missed": 665,
+            "limited": 15944
+          },
+          "upload_staging": {
+            "installed": 14,
+            "reused": 213,
+            "raced": 7,
+            "create_us": 206405,
+            "max_create_us": 152406
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 21,
+              "median_reported_us": 7534,
+              "max_us": 12208
+            },
+            "MipResolve": {
+              "reports": 17,
+              "median_reported_us": 8848,
+              "max_us": 25160
+            },
+            "MipRecord": {
+              "reports": 5,
+              "median_reported_us": 6310,
+              "max_us": 7444
+            },
+            "TextureSend": {
+              "reports": 21,
+              "median_reported_us": 13387,
+              "max_us": 66492
+            },
+            "EventMirrors": {
+              "reports": 13,
+              "median_reported_us": 5903,
+              "max_us": 66456
+            }
+          }
+        },
+        "middle_same_clock_band": {
+          "n": 31,
+          "frames": 3169,
+          "sec": 158.968,
+          "fps": 19.9348,
+          "draws": 5593,
+          "p95_ms": 59.3,
+          "max_ms": 130.2,
+          "prep_ms": 8.8,
+          "graphics_ms": 42.69,
+          "gaps_ms": 7.602,
+          "unsent": 2.154,
+          "unsent_n": 31,
+          "after_send": 4.233,
+          "after_send_n": 31,
+          "used_mib": 6679.0,
+          "private_mib": 17973.2109,
+          "working_set_mib": 9983.3086,
+          "min_budget": 687,
+          "graphics_mhz": 1530.0,
+          "gpu_pct": 97.0,
+          "hitch_windows": {
+            "100": 3,
+            "150": 0,
+            "200": 0,
+            "250": 0,
+            "500": 0
+          },
+          "hitch_pct": {
+            "100": 9.68,
+            "150": 0.0,
+            "200": 0.0,
+            "250": 0.0,
+            "500": 0.0
+          },
+          "before_send_max_ms": 92.71,
+          "after_send_max_ms": 7.306,
+          "preparation": {
+            "used": 57107,
+            "missed": 1043,
+            "limited": 12638
+          },
+          "upload_staging": {
+            "installed": 11,
+            "reused": 320,
+            "raced": 1,
+            "create_us": 766,
+            "max_create_us": 122
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 30,
+              "median_reported_us": 6969.5,
+              "max_us": 9525
+            },
+            "MipResolve": {
+              "reports": 20,
+              "median_reported_us": 9406.5,
+              "max_us": 20843
+            },
+            "MipRecord": {
+              "reports": 5,
+              "median_reported_us": 5264,
+              "max_us": 13031
+            },
+            "TextureSend": {
+              "reports": 25,
+              "median_reported_us": 13173,
+              "max_us": 43441
+            },
+            "EventMirrors": {
+              "reports": 7,
+              "median_reported_us": 4574,
+              "max_us": 19298
+            }
+          }
+        },
+        "headroom_at_least_500": {
+          "n": 114,
+          "frames": 11598,
+          "sec": 585.356,
+          "fps": 19.8136,
+          "draws": 5390.5,
+          "p95_ms": 59.55,
+          "max_ms": 370.6,
+          "prep_ms": 9.45,
+          "graphics_ms": 41.335,
+          "gaps_ms": 7.666,
+          "unsent": 2.115,
+          "unsent_n": 114,
+          "after_send": 4.172,
+          "after_send_n": 114,
+          "used_mib": 6673.0,
+          "private_mib": 18039.3711,
+          "working_set_mib": 10086.539,
+          "min_budget": 680,
+          "graphics_mhz": 1560.0,
+          "gpu_pct": 96.0,
+          "hitch_windows": {
+            "100": 18,
+            "150": 6,
+            "200": 4,
+            "250": 4,
+            "500": 0
+          },
+          "hitch_pct": {
+            "100": 15.79,
+            "150": 5.26,
+            "200": 3.51,
+            "250": 3.51,
+            "500": 0.0
+          },
+          "before_send_max_ms": 161.398,
+          "after_send_max_ms": 9.689,
+          "preparation": {
+            "used": 201881,
+            "missed": 3685,
+            "limited": 54578
+          },
+          "upload_staging": {
+            "installed": 36,
+            "reused": 1300,
+            "raced": 10,
+            "create_us": 208064,
+            "max_create_us": 152406
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 107,
+              "median_reported_us": 7008,
+              "max_us": 88416
+            },
+            "MipResolve": {
+              "reports": 76,
+              "median_reported_us": 8534.5,
+              "max_us": 29110
+            },
+            "MipRecord": {
+              "reports": 15,
+              "median_reported_us": 5422,
+              "max_us": 13031
+            },
+            "TextureSend": {
+              "reports": 98,
+              "median_reported_us": 11047.5,
+              "max_us": 66492
+            },
+            "EventMirrors": {
+              "reports": 34,
+              "median_reported_us": 6372.5,
+              "max_us": 66456
+            }
+          }
+        }
+      },
+      "whole_session_peaks_mib": {
+        "vram_mib": 7153,
+        "private_mib": 19798.25,
+        "working_mib": 16061.19
+      },
+      "busy_final_report_mib": {
+        "private": 19798.25,
+        "gpu_used": 7148.0,
+        "working": 16061.19
+      },
+      "gpu_samples": 731,
+      "process_samples": 147,
+      "invalid_gpu_rows": 0,
+      "missed_process_samples": 0,
+      "busy_power_w": 72.71,
+      "sw_thermal_flag_pct": 47.61,
+      "peak_gpu_shared_mb": 1196
+    },
+    "534": {
+      "exit_code": 0,
+      "gameplay_timer": false,
+      "frame_generation": false,
+      "session_seconds": 787.886,
+      "groups": {
+        "busy": {
+          "n": 120,
+          "frames": 12513,
+          "sec": 615.312,
+          "fps": 20.336,
+          "draws": 5594.5,
+          "p95_ms": 59.75,
+          "max_ms": 1112.2,
+          "prep_ms": 9.15,
+          "graphics_ms": 42.085,
+          "gaps_ms": 6.859,
+          "unsent": 2.129,
+          "unsent_n": 119,
+          "after_send": 3.682,
+          "after_send_n": 120,
+          "used_mib": 7126.5,
+          "private_mib": 18751.8476,
+          "working_set_mib": 10530.8692,
+          "min_budget": 283,
+          "graphics_mhz": 1530.0,
+          "gpu_pct": 96.0,
+          "hitch_windows": {
+            "100": 25,
+            "150": 5,
+            "200": 3,
+            "250": 1,
+            "500": 1
+          },
+          "hitch_pct": {
+            "100": 20.83,
+            "150": 4.17,
+            "200": 2.5,
+            "250": 0.83,
+            "500": 0.83
+          },
+          "before_send_max_ms": 160.173,
+          "after_send_max_ms": 911.153,
+          "preparation": {
+            "used": 134608,
+            "missed": 2750,
+            "limited": 187422
+          },
+          "upload_staging": {
+            "installed": 81,
+            "reused": 1621,
+            "raced": 9,
+            "create_us": 6051868,
+            "max_create_us": 1011996
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 100,
+              "median_reported_us": 6727.5,
+              "max_us": 19386
+            },
+            "MipResolve": {
+              "reports": 88,
+              "median_reported_us": 11494.0,
+              "max_us": 60753
+            },
+            "MipRecord": {
+              "reports": 30,
+              "median_reported_us": 5221.5,
+              "max_us": 13795
+            },
+            "TextureSend": {
+              "reports": 108,
+              "median_reported_us": 13865.0,
+              "max_us": 89053
+            },
+            "EventMirrors": {
+              "reports": 44,
+              "median_reported_us": 6019.0,
+              "max_us": 24881
+            },
+            "BufferPlan": {
+              "reports": 4,
+              "median_reported_us": 6717.5,
+              "max_us": 9174
+            },
+            "BufferRecord": {
+              "reports": 93,
+              "median_reported_us": 5621,
+              "max_us": 17661
+            },
+            "BufferExecute": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferSignal": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRetire": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedLock": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedDrain": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            }
+          }
+        },
+        "dense": {
+          "n": 31,
+          "frames": 2937,
+          "sec": 159.572,
+          "fps": 18.4055,
+          "draws": 7364,
+          "p95_ms": 64.2,
+          "max_ms": 1112.2,
+          "prep_ms": 14.0,
+          "graphics_ms": 44.15,
+          "gaps_ms": 9.058,
+          "unsent": 3.934,
+          "unsent_n": 31,
+          "after_send": 3.867,
+          "after_send_n": 31,
+          "used_mib": 7316.0,
+          "private_mib": 19514.0156,
+          "working_set_mib": 10814.0703,
+          "min_budget": 283,
+          "graphics_mhz": 1530.0,
+          "gpu_pct": 94.0,
+          "hitch_windows": {
+            "100": 12,
+            "150": 3,
+            "200": 1,
+            "250": 1,
+            "500": 1
+          },
+          "hitch_pct": {
+            "100": 38.71,
+            "150": 9.68,
+            "200": 3.23,
+            "250": 3.23,
+            "500": 3.23
+          },
+          "before_send_max_ms": 160.173,
+          "after_send_max_ms": 911.153,
+          "preparation": {
+            "used": 45221,
+            "missed": 733,
+            "limited": 84118
+          },
+          "upload_staging": {
+            "installed": 33,
+            "reused": 456,
+            "raced": 9,
+            "create_us": 6045205,
+            "max_create_us": 1011996
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 31,
+              "median_reported_us": 8512,
+              "max_us": 12642
+            },
+            "MipResolve": {
+              "reports": 31,
+              "median_reported_us": 12410,
+              "max_us": 38983
+            },
+            "MipRecord": {
+              "reports": 14,
+              "median_reported_us": 5317.5,
+              "max_us": 8628
+            },
+            "TextureSend": {
+              "reports": 31,
+              "median_reported_us": 19914,
+              "max_us": 52073
+            },
+            "EventMirrors": {
+              "reports": 19,
+              "median_reported_us": 6294,
+              "max_us": 24881
+            },
+            "BufferPlan": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRecord": {
+              "reports": 31,
+              "median_reported_us": 6037,
+              "max_us": 9945
+            },
+            "BufferExecute": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferSignal": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRetire": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedLock": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedDrain": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            }
+          }
+        },
+        "after_first_minute": {
+          "n": 111,
+          "frames": 11409,
+          "sec": 569.31,
+          "fps": 20.04,
+          "draws": 5810,
+          "p95_ms": 60.0,
+          "max_ms": 1112.2,
+          "prep_ms": 9.1,
+          "graphics_ms": 42.82,
+          "gaps_ms": 6.77,
+          "unsent": 2.0525,
+          "unsent_n": 110,
+          "after_send": 3.608,
+          "after_send_n": 111,
+          "used_mib": 7136.0,
+          "private_mib": 18760.6484,
+          "working_set_mib": 10506.957,
+          "min_budget": 283,
+          "graphics_mhz": 1530.0,
+          "gpu_pct": 97.0,
+          "hitch_windows": {
+            "100": 24,
+            "150": 5,
+            "200": 3,
+            "250": 1,
+            "500": 1
+          },
+          "hitch_pct": {
+            "100": 21.62,
+            "150": 4.5,
+            "200": 2.7,
+            "250": 0.9,
+            "500": 0.9
+          },
+          "before_send_max_ms": 160.173,
+          "after_send_max_ms": 911.153,
+          "preparation": {
+            "used": 124566,
+            "missed": 2314,
+            "limited": 182647
+          },
+          "upload_staging": {
+            "installed": 68,
+            "reused": 1428,
+            "raced": 9,
+            "create_us": 6049119,
+            "max_create_us": 1011996
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 94,
+              "median_reported_us": 6663.5,
+              "max_us": 12642
+            },
+            "MipResolve": {
+              "reports": 82,
+              "median_reported_us": 11117.5,
+              "max_us": 60753
+            },
+            "MipRecord": {
+              "reports": 26,
+              "median_reported_us": 5075.0,
+              "max_us": 13795
+            },
+            "TextureSend": {
+              "reports": 100,
+              "median_reported_us": 13865.0,
+              "max_us": 89053
+            },
+            "EventMirrors": {
+              "reports": 41,
+              "median_reported_us": 6038,
+              "max_us": 24881
+            },
+            "BufferPlan": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRecord": {
+              "reports": 87,
+              "median_reported_us": 5560,
+              "max_us": 9945
+            },
+            "BufferExecute": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferSignal": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRetire": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedLock": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedDrain": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            }
+          }
+        },
+        "dense_same_clock_band": {
+          "n": 27,
+          "frames": 2578,
+          "sec": 138.557,
+          "fps": 18.6061,
+          "draws": 7301,
+          "p95_ms": 64.2,
+          "max_ms": 194.1,
+          "prep_ms": 14.0,
+          "graphics_ms": 44.82,
+          "gaps_ms": 9.058,
+          "unsent": 3.934,
+          "unsent_n": 27,
+          "after_send": 3.867,
+          "after_send_n": 27,
+          "used_mib": 7517.0,
+          "private_mib": 19520.332,
+          "working_set_mib": 10814.0703,
+          "min_budget": 283,
+          "graphics_mhz": 1530.0,
+          "gpu_pct": 94.0,
+          "hitch_windows": {
+            "100": 9,
+            "150": 2,
+            "200": 0,
+            "250": 0,
+            "500": 0
+          },
+          "hitch_pct": {
+            "100": 33.33,
+            "150": 7.41,
+            "200": 0.0,
+            "250": 0.0,
+            "500": 0.0
+          },
+          "before_send_max_ms": 60.569,
+          "after_send_max_ms": 8.282,
+          "preparation": {
+            "used": 39251,
+            "missed": 593,
+            "limited": 75931
+          },
+          "upload_staging": {
+            "installed": 25,
+            "reused": 382,
+            "raced": 0,
+            "create_us": 4172,
+            "max_create_us": 1803
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 27,
+              "median_reported_us": 8512,
+              "max_us": 12642
+            },
+            "MipResolve": {
+              "reports": 27,
+              "median_reported_us": 12285,
+              "max_us": 28654
+            },
+            "MipRecord": {
+              "reports": 11,
+              "median_reported_us": 5001,
+              "max_us": 6974
+            },
+            "TextureSend": {
+              "reports": 27,
+              "median_reported_us": 17794,
+              "max_us": 47006
+            },
+            "EventMirrors": {
+              "reports": 17,
+              "median_reported_us": 6085,
+              "max_us": 24846
+            },
+            "BufferPlan": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRecord": {
+              "reports": 27,
+              "median_reported_us": 6037,
+              "max_us": 9945
+            },
+            "BufferExecute": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferSignal": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRetire": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedLock": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedDrain": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            }
+          }
+        },
+        "middle_same_clock_band": {
+          "n": 45,
+          "frames": 4555,
+          "sec": 230.55,
+          "fps": 19.7571,
+          "draws": 5719,
+          "p95_ms": 60.2,
+          "max_ms": 220.1,
+          "prep_ms": 8.8,
+          "graphics_ms": 43.4,
+          "gaps_ms": 6.699,
+          "unsent": 1.851,
+          "unsent_n": 45,
+          "after_send": 3.668,
+          "after_send_n": 45,
+          "used_mib": 7117.0,
+          "private_mib": 18543.4141,
+          "working_set_mib": 10156.6719,
+          "min_budget": 286,
+          "graphics_mhz": 1515.0,
+          "gpu_pct": 97.0,
+          "hitch_windows": {
+            "100": 9,
+            "150": 2,
+            "200": 2,
+            "250": 0,
+            "500": 0
+          },
+          "hitch_pct": {
+            "100": 20.0,
+            "150": 4.44,
+            "200": 4.44,
+            "250": 0.0,
+            "500": 0.0
+          },
+          "before_send_max_ms": 77.858,
+          "after_send_max_ms": 10.27,
+          "preparation": {
+            "used": 51507,
+            "missed": 824,
+            "limited": 69725
+          },
+          "upload_staging": {
+            "installed": 23,
+            "reused": 552,
+            "raced": 0,
+            "create_us": 2873,
+            "max_create_us": 638
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 43,
+              "median_reported_us": 6300,
+              "max_us": 10703
+            },
+            "MipResolve": {
+              "reports": 28,
+              "median_reported_us": 12571.0,
+              "max_us": 60753
+            },
+            "MipRecord": {
+              "reports": 10,
+              "median_reported_us": 5164.5,
+              "max_us": 13795
+            },
+            "TextureSend": {
+              "reports": 38,
+              "median_reported_us": 12680.0,
+              "max_us": 89053
+            },
+            "EventMirrors": {
+              "reports": 17,
+              "median_reported_us": 5437,
+              "max_us": 14218
+            },
+            "BufferPlan": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRecord": {
+              "reports": 43,
+              "median_reported_us": 5404,
+              "max_us": 8970
+            },
+            "BufferExecute": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferSignal": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRetire": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedLock": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedDrain": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            }
+          }
+        },
+        "headroom_under_500": {
+          "n": 43,
+          "frames": 4208,
+          "sec": 220.795,
+          "fps": 19.0584,
+          "draws": 5883,
+          "p95_ms": 64.0,
+          "max_ms": 1112.2,
+          "prep_ms": 12.9,
+          "graphics_ms": 44.91,
+          "gaps_ms": 8.472,
+          "unsent": 3.7585,
+          "unsent_n": 42,
+          "after_send": 3.47,
+          "after_send_n": 43,
+          "used_mib": 7534.0,
+          "private_mib": 19756.8281,
+          "working_set_mib": 11065.8008,
+          "min_budget": 283,
+          "graphics_mhz": 1500.0,
+          "gpu_pct": 96.0,
+          "hitch_windows": {
+            "100": 15,
+            "150": 5,
+            "200": 3,
+            "250": 1,
+            "500": 1
+          },
+          "hitch_pct": {
+            "100": 34.88,
+            "150": 11.63,
+            "200": 6.98,
+            "250": 2.33,
+            "500": 2.33
+          },
+          "before_send_max_ms": 160.173,
+          "after_send_max_ms": 911.153,
+          "preparation": {
+            "used": 2759,
+            "missed": 21,
+            "limited": 145604
+          },
+          "upload_staging": {
+            "installed": 42,
+            "reused": 483,
+            "raced": 9,
+            "create_us": 6045121,
+            "max_create_us": 1011996
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 33,
+              "median_reported_us": 7134,
+              "max_us": 11827
+            },
+            "MipResolve": {
+              "reports": 40,
+              "median_reported_us": 12347.5,
+              "max_us": 60753
+            },
+            "MipRecord": {
+              "reports": 13,
+              "median_reported_us": 5225,
+              "max_us": 13795
+            },
+            "TextureSend": {
+              "reports": 41,
+              "median_reported_us": 18109,
+              "max_us": 89053
+            },
+            "EventMirrors": {
+              "reports": 22,
+              "median_reported_us": 6019.0,
+              "max_us": 24881
+            },
+            "BufferPlan": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRecord": {
+              "reports": 32,
+              "median_reported_us": 5345.5,
+              "max_us": 9945
+            },
+            "BufferExecute": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferSignal": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRetire": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedLock": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedDrain": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            }
+          }
+        },
+        "headroom_at_least_500": {
+          "n": 77,
+          "frames": 8305,
+          "sec": 394.516,
+          "fps": 21.0511,
+          "draws": 5474,
+          "p95_ms": 58.2,
+          "max_ms": 130.1,
+          "prep_ms": 7.9,
+          "graphics_ms": 40.93,
+          "gaps_ms": 6.77,
+          "unsent": 1.925,
+          "unsent_n": 77,
+          "after_send": 3.725,
+          "after_send_n": 77,
+          "used_mib": 7099.0,
+          "private_mib": 18491.1406,
+          "working_set_mib": 10181.7695,
+          "min_budget": 556,
+          "graphics_mhz": 1545.0,
+          "gpu_pct": 96.0,
+          "hitch_windows": {
+            "100": 10,
+            "150": 0,
+            "200": 0,
+            "250": 0,
+            "500": 0
+          },
+          "hitch_pct": {
+            "100": 12.99,
+            "150": 0.0,
+            "200": 0.0,
+            "250": 0.0,
+            "500": 0.0
+          },
+          "before_send_max_ms": 39.398,
+          "after_send_max_ms": 9.46,
+          "preparation": {
+            "used": 131849,
+            "missed": 2729,
+            "limited": 41818
+          },
+          "upload_staging": {
+            "installed": 39,
+            "reused": 1138,
+            "raced": 0,
+            "create_us": 6747,
+            "max_create_us": 1803
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 67,
+              "median_reported_us": 6549,
+              "max_us": 19386
+            },
+            "MipResolve": {
+              "reports": 48,
+              "median_reported_us": 8511.5,
+              "max_us": 29851
+            },
+            "MipRecord": {
+              "reports": 17,
+              "median_reported_us": 5039,
+              "max_us": 8203
+            },
+            "TextureSend": {
+              "reports": 67,
+              "median_reported_us": 9645,
+              "max_us": 44676
+            },
+            "EventMirrors": {
+              "reports": 22,
+              "median_reported_us": 5402.0,
+              "max_us": 16355
+            },
+            "BufferPlan": {
+              "reports": 4,
+              "median_reported_us": 6717.5,
+              "max_us": 9174
+            },
+            "BufferRecord": {
+              "reports": 61,
+              "median_reported_us": 5664,
+              "max_us": 17661
+            },
+            "BufferExecute": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferSignal": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRetire": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedLock": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedDrain": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            }
+          }
+        },
+        "last_42": {
+          "n": 42,
+          "frames": 4125,
+          "sec": 215.651,
+          "fps": 19.1281,
+          "draws": 5860.5,
+          "p95_ms": 63.75,
+          "max_ms": 1112.2,
+          "prep_ms": 12.85,
+          "graphics_ms": 45.145,
+          "gaps_ms": 8.346,
+          "unsent": 3.634,
+          "unsent_n": 41,
+          "after_send": 3.444,
+          "after_send_n": 42,
+          "used_mib": 7534.0,
+          "private_mib": 19764.8262,
+          "working_set_mib": 11059.8145,
+          "min_budget": 283,
+          "graphics_mhz": 1500.0,
+          "gpu_pct": 96.5,
+          "hitch_windows": {
+            "100": 15,
+            "150": 5,
+            "200": 3,
+            "250": 1,
+            "500": 1
+          },
+          "hitch_pct": {
+            "100": 35.71,
+            "150": 11.9,
+            "200": 7.14,
+            "250": 2.38,
+            "500": 2.38
+          },
+          "before_send_max_ms": 160.173,
+          "after_send_max_ms": 911.153,
+          "preparation": {
+            "used": 0,
+            "missed": 0,
+            "limited": 140868
+          },
+          "upload_staging": {
+            "installed": 42,
+            "reused": 471,
+            "raced": 9,
+            "create_us": 6045121,
+            "max_create_us": 1011996
+          },
+          "peaks": {
+            "SmallSend": {
+              "reports": 32,
+              "median_reported_us": 7048.5,
+              "max_us": 11827
+            },
+            "MipResolve": {
+              "reports": 39,
+              "median_reported_us": 12285,
+              "max_us": 60753
+            },
+            "MipRecord": {
+              "reports": 12,
+              "median_reported_us": 5221.5,
+              "max_us": 13795
+            },
+            "TextureSend": {
+              "reports": 40,
+              "median_reported_us": 17951.5,
+              "max_us": 89053
+            },
+            "EventMirrors": {
+              "reports": 21,
+              "median_reported_us": 6000,
+              "max_us": 24881
+            },
+            "BufferPlan": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRecord": {
+              "reports": 31,
+              "median_reported_us": 5335,
+              "max_us": 9945
+            },
+            "BufferExecute": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferSignal": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "BufferRetire": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedLock": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            },
+            "FeedDrain": {
+              "reports": 0,
+              "median_reported_us": null,
+              "max_us": null
+            }
+          }
+        }
+      },
+      "whole_session_peaks_mib": {
+        "vram_mib": 7580,
+        "private_mib": 21160.68,
+        "working_mib": 11957.3
+      },
+      "busy_final_report_mib": {
+        "private": 19215.86,
+        "gpu_used": 7508.0,
+        "working": 10560.86
+      },
+      "gpu_samples": 780,
+      "process_samples": 157,
+      "invalid_gpu_rows": 0,
+      "missed_process_samples": 0,
+      "busy_power_w": 73.0,
+      "sw_thermal_flag_pct": 60.19,
+      "peak_gpu_shared_mb": 1325,
+      "gate": {
+        "reports": 120,
+        "max_wait_us": 5457,
+        "joined": 37,
+        "saved": 29,
+        "bypass": 9
+      },
+      "worst_interval": {
+        "index": 91,
+        "draws": 9490,
+        "frames": 65,
+        "worst_ms": 1112.2,
+        "pre_ms": 160.173,
+        "post": {
+          "queue": "graphics",
+          "gap_ms": 911.153,
+          "lead_ms": 20.296,
+          "wait_bits": 0
+        },
+        "stage": {
+          "installed": 5,
+          "reused": 23,
+          "raced": 9,
+          "trimmed": 0,
+          "dedicated": 0,
+          "pooled_mib": 64,
+          "create_us": 6040736,
+          "longest_us": 1011996
+        },
+        "gate": {
+          "joined": 11,
+          "saved": 3,
+          "bypass": 9,
+          "max_wait_us": 5154
+        },
+        "slowest_upload": {
+          "us": 8722,
+          "copies": 9824,
+          "kib": 37322
+        },
+        "headroom_mb": 305,
+        "peak_buffer_us": 9541,
+        "shared_gpu_around_interval_mb": [
+          1069,
+          1325,
+          1197
+        ]
+      }
+    }
+  }
+}

@@ -15,9 +15,9 @@
 
 We tested on an RTX 3070 Laptop. Minimum specs remain unverified. We measured **19.81 real FPS** over busy play and **17.94** in dense scenes. If you test a build, [report your run](https://github.com/realRMars/VIVI-o7/issues/new?template=play-report.md) and separate rendered FPS from generated frames.
 
-**From the workbench · [534 candidate and offline results](https://github.com/realRMars/VIVI-o7/tree/953841c32f0b1a36f3a2efadb2368505b4548bc9)**
+**[534 results and stall analysis](findings/534.md) · [Candidate source](https://github.com/realRMars/VIVI-o7/tree/953841c32f0b1a36f3a2efadb2368505b4548bc9)**
 
-We saved about 0.015 ms in a synthetic upload test. The 48 ms hitch has declined to take responsibility. The next drive will measure where the time goes. **533 remains the latest measured release.**
+We crossed 20 real FPS in busy play. One frame took a personal day. Buffer-send peaks dropped from 88.42 to 19.39 ms, but dense scenes hitched more often and the worst frame lasted 1.11 seconds. **533 remains the latest release.** The 534 test found a useful target for the next fix when several workers want upload memory at once.
 
 ## We found a queue. Naturally, it had a queue.
 
