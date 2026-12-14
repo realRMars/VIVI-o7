@@ -7,7 +7,7 @@ cause it. The `weather_fix` option puts three things right. It is **off by defau
 ## Turning it on
 
 - `F10` → *Weather fix* → on (Classic: the Picture page; New Look: Display → Weather), then restart the game, or
-- `weather_fix = on` in `data\7952987A\settings.ini`, or
+- `weather_fix = on` in `data\<profile-id>\settings.ini`, or
 - `LARP_WEATHER_FIX=1` (`LARP_WEATHER_FIX=0` forces it off, whatever the file says).
 
 It is read once at start. `play.log` then has one line: `weather fix: on for build 1.0.2.1 ...`, or why it was left

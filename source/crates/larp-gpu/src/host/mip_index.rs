@@ -3,9 +3,15 @@
 //! identity as Arc::ptr_eq. Entries retain their Arc until the end of the
 //! drain, so an address cannot be recycled while the index is in use.
 
-use super::FastMap;
+use super::{FastMap, Reuse};
 
 const LINEAR: usize = 32;
+
+// Match mip_wave's per-thread scratch ownership. Only a promoted drain
+// takes the table, and a nested drain can never see the outer one's keys.
+thread_local! {
+    static SPARE: std::cell::Cell<FastMap<usize, usize>> = std::cell::Cell::default();
+}
 
 #[derive(Default)]
 pub(super) struct Index(FastMap<usize, usize>);
@@ -19,13 +25,17 @@ impl Index {
         make: impl FnOnce() -> Option<T>,
     ) -> Option<usize> {
         if self.0.is_empty() {
-            if let Some(i) = seen.iter().position(|s| identity(s) == key) {
+            // exchange appends Shows after its upload or copy. Check
+            // that freshly inserted destination first. Only successful
+            // resolutions enter seen, once per identity, in encounter order.
+            if let Some(i) = seen.iter().rposition(|s| identity(s) == key) {
                 return Some(i);
             }
             let item = make()?;
             let i = seen.len();
             seen.push(item);
             if i == LINEAR {
+                self.0 = SPARE.take();
                 self.0.reserve(2 * LINEAR);
                 self.0.extend(seen.iter().enumerate().map(|(j, s)| (identity(s), j)));
             }
@@ -40,6 +50,14 @@ impl Index {
                 slot.insert(i);
                 Some(i)
             }
+        }
+    }
+
+    pub(super) fn recycle(mut self) {
+        if !self.0.is_empty() {
+            // Drop oversized allocations under the host's usual byte cap.
+            self.0.reuse();
+            SPARE.set(self.0);
         }
     }
 }
@@ -65,6 +83,53 @@ mod tests {
             expected[old].1 += 1;
         }
         assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn showing_the_upload_destination_takes_one_linear_probe() {
+        let mut index = Index::default();
+        let mut seen = Vec::new();
+        for key in 0..LINEAR {
+            assert_eq!(index.find(&mut seen, key, |x| *x, || Some(key)), Some(key));
+        }
+        let probes = std::cell::Cell::new(0);
+        let last = index.find(&mut seen, LINEAR - 1, |x| {
+            probes.set(probes.get() + 1);
+            *x
+        }, || panic!("already resolved"));
+        assert_eq!(last, Some(LINEAR - 1));
+        assert_eq!(probes.get(), 1);
+        assert_eq!(index.0.capacity(), 0);
+    }
+
+    #[test]
+    fn promoted_tables_reuse_storage_without_sharing_or_retaining_keys() {
+        fn fill(first: usize, count: usize) -> Index {
+            let mut index = Index::default();
+            let mut seen = Vec::new();
+            for i in 0..count {
+                let key = first + i;
+                assert_eq!(index.find(&mut seen, key, |x| *x, || Some(key)), Some(i));
+            }
+            index
+        }
+        let outer = fill(0, LINEAR * 8);
+        let capacity = outer.0.capacity();
+        let inner = fill(10_000, LINEAR + 1);
+        assert_eq!(outer.0.get(&0), Some(&0));
+        assert!(!inner.0.contains_key(&0));
+        inner.recycle();
+        outer.recycle();
+        fill(0, LINEAR).recycle();
+        let next = fill(20_000, LINEAR + 1);
+        assert_eq!(next.0.capacity(), capacity);
+        assert_eq!(next.0.len(), LINEAR + 1);
+        assert!(!next.0.contains_key(&0));
+        next.recycle();
+        let mut huge = fill(0, LINEAR + 1);
+        huge.0.reserve(super::super::KEEP_BYTES / std::mem::size_of::<(usize, usize)>());
+        huge.recycle();
+        assert_eq!(SPARE.take().capacity(), 0);
     }
 
     #[test]

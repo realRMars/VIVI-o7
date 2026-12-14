@@ -81,15 +81,56 @@ const SLICES: usize = 48;
 
 /// Per [`Then`] and per millisecond since the present before: how many
 /// since the last report.
-static AFTER_PRESENT: [[AtomicU64; SLICES]; 2] = [const { [const { AtomicU64::new(0) }; SLICES] }; 2];
+// Multiple command recorders increment the same millisecond on every
+// draw. Spread writers across cache lines and combine at report time.
+// Collisions after wrap are safe. Never hold an unflushed TLS count.
+#[repr(align(64))]
+struct Timeline([AtomicU64; SLICES]);
+
+impl Timeline {
+    const EMPTY: Self = Self([const { AtomicU64::new(0) }; SLICES]);
+}
+
+pub(crate) const LANES: usize = 16;
+static DRAW_TIMES: [Timeline; LANES] = [const { Timeline::EMPTY }; LANES];
+static EXECUTE_TIMES: [Timeline; 1] = [Timeline::EMPTY];
+static NEXT_LANE: AtomicUsize = AtomicUsize::new(0);
+thread_local! {
+    static LANE: usize = NEXT_LANE.fetch_add(1, Relaxed) % LANES;
+}
+
+#[inline]
+pub(crate) fn lane() -> usize { LANE.with(|&i| i) }
+
+fn take_times(lines: &[Timeline]) -> Vec<u64> {
+    let mut counts = vec![0u64; SLICES];
+    for line in lines {
+        for (total, counter) in counts.iter_mut().zip(&line.0) {
+            *total = total.saturating_add(counter.swap(0, Relaxed));
+        }
+    }
+    counts
+}
 
 /// When the title's last present began, in [`now`]'s nanoseconds.
 static PRESENT_AT: AtomicU64 = AtomicU64::new(0);
 
+// Sequence of title presents begun. This never resets with the reporting
+// window and is independent of generated frames.
+static PRESENTS: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn present_sequence() -> u64 {
+    PRESENTS.load(Relaxed)
+}
+
 /// Nanoseconds since the first look at the clock here.
-fn now() -> u64 {
+fn origin() -> Instant {
     static FIRST: OnceLock<Instant> = OnceLock::new();
-    FIRST.get_or_init(Instant::now).elapsed().as_nanos() as u64
+    *FIRST.get_or_init(Instant::now)
+}
+
+fn now() -> u64 {
+    origin().elapsed().as_nanos() as u64
 }
 
 /// `what` happens now.
@@ -97,8 +138,16 @@ pub(crate) fn happened(what: Then) {
     if !crate::cardzones::times() {
         return;
     }
-    let ms = now().saturating_sub(PRESENT_AT.load(Relaxed)) / 1_000_000;
-    AFTER_PRESENT[what as usize][(ms as usize).min(SLICES - 1)].fetch_add(1, Relaxed);
+    let at = now();
+    let ms = at.saturating_sub(PRESENT_AT.load(Relaxed)) / 1_000_000;
+    let timeline = match what {
+        Then::Draw => {
+            wake::draw(at);
+            &DRAW_TIMES[lane()]
+        }
+        Then::Execute => &EXECUTE_TIMES[0],
+    };
+    timeline.0[(ms as usize).min(SLICES - 1)].fetch_add(1, Relaxed);
 }
 
 /// Per [`Call`] since the last report: calls, their microseconds, the
@@ -126,7 +175,10 @@ pub(crate) fn call(what: Call) -> Timed {
         return Timed(None);
     }
     match what {
-        Call::Present => PRESENT_AT.store(now(), Relaxed),
+        Call::Present => {
+            PRESENTS.fetch_add(1, Relaxed);
+            PRESENT_AT.store(now(), Relaxed);
+        }
         Call::Execute => happened(Then::Execute),
         _ => {}
     }
@@ -138,6 +190,7 @@ impl Drop for Timed {
         let Some((what, since)) = self.0 else { return };
         INSIDE.set(false);
         let us = since.elapsed().as_micros() as u64;
+        crate::submitzones::slow::timed_call(what, us);
         let sum = &IN[what as usize];
         sum[0].fetch_add(1, Relaxed);
         sum[1].fetch_add(us, Relaxed);
@@ -245,6 +298,13 @@ thread_local! {
     static LAST_SLEEP: Cell<Option<(usize, Instant)>> = const { Cell::new(None) };
 }
 
+pub mod wake;
+
+#[cfg(test)]
+pub fn object_wait(objects: u32, wait: impl FnOnce() -> u32) -> u32 {
+    wake::observe(objects, 0, || 0, || [0; 2], wait)
+}
+
 /// The title called `Sleep(ms)` from `at` (the return address's offset in
 /// its image; 0: from below it), and `sleep` makes the call.
 pub fn title_sleep(at: usize, ms: u32, sleep: impl FnOnce()) {
@@ -253,6 +313,7 @@ pub fn title_sleep(at: usize, ms: u32, sleep: impl FnOnce()) {
     }
     let key = at + 1;
     let sums = place(key);
+    let pending = if INSIDE.get() { None } else { crate::submitzones::slow::idle() };
     let began = Instant::now();
     if let Some((last, returned)) = LAST_SLEEP.get()
         && last == key
@@ -264,10 +325,14 @@ pub fn title_sleep(at: usize, ms: u32, sleep: impl FnOnce()) {
     }
     sleep();
     let returned = Instant::now();
+    if let Some(token) = pending {
+        crate::submitzones::slow::blocked(token, 0, returned.duration_since(began).as_micros() as u64, false);
+    }
     sums[0].fetch_add(1, Relaxed);
     sums[1].fetch_add(returned.duration_since(began).as_nanos() as u64, Relaxed);
     sums[3].fetch_max(u64::from(ms), Relaxed);
     LAST_SLEEP.set(Some((key, returned)));
+    if !INSIDE.get() { wake::slept(began, returned); }
 }
 
 /// The report's line for the title's `Sleep` calls.
@@ -313,11 +378,16 @@ fn sleeps(frames: f64) {
 /// Behind the report of the card's time: the sums here since the last
 /// report, `frames` being the frames of that time.
 pub(crate) fn report(frames: f64) {
+    crate::mesh_capacity::report(frames);
+    crate::draw::report_depth_work();
     crate::submitzones::slow::report();
     sleeps(frames);
     // A frame's count in each millisecond, as far as the last that has one.
     let by_ms = |what: Then, decimals: usize| {
-        let mut counts: Vec<u64> = AFTER_PRESENT[what as usize].iter().map(|c| c.swap(0, Relaxed)).collect();
+        let mut counts = match what {
+            Then::Draw => take_times(&DRAW_TIMES),
+            Then::Execute => take_times(&EXECUTE_TIMES),
+        };
         counts.truncate(counts.iter().rposition(|&n| n > 0).map_or(0, |last| last + 1));
         counts.iter().map(|&n| format!("{:.decimals$}", n as f64 / frames)).collect::<Vec<_>>().join(" ")
     };
@@ -365,4 +435,26 @@ pub(crate) fn report(frames: f64) {
         slept_us as f64 / 1e3 / frames,
         if fences.is_empty() { "none signalled".to_owned() } else { fences.join("; ") },
     );
+}
+
+#[cfg(test)]
+mod timeline_tests {
+    use super::*;
+
+    #[test]
+    fn worker_timeline_merges_shared_lanes_without_lost_tails() {
+        let lanes = [Timeline::EMPTY, Timeline::EMPTY];
+        std::thread::scope(|scope| {
+            for i in 0..6 {
+                let line = &lanes[i % 2];
+                scope.spawn(move || {
+                    for _ in 0..1000 { line.0[3].fetch_add(1, Relaxed); }
+                    line.0[SLICES - 1].fetch_add(1, Relaxed);
+                });
+            }
+        });
+        let counts = take_times(&lanes);
+        assert_eq!((counts[3], counts[SLICES - 1], counts.iter().sum::<u64>()), (6000, 6, 6006));
+        assert_eq!(take_times(&lanes), vec![0; SLICES]);
+    }
 }

@@ -1,5 +1,10 @@
 // The layer's use of D3D12 Memory Allocator (D3D12MemAlloc.h, D3D12MemAlloc.cpp: AMD's, v3.3.0, as
-// released; LICENSE.txt, NOTICES.txt), as C functions for `larp_gpu::texheap`.
+// released except for the TLSF search in BlockMetadata_TLSF::CreateAllocationRequest;
+// LICENSE.txt, NOTICES.txt), as C functions for `larp_gpu::texheap`.
+//
+// LarpCity #3700 (8a462bc6e74d262a7507c2ed361604462b11fde7) by Pop993 (popgirl993),
+// with Claude Fable 5.2 and ExzoTikStyle. Based on VulkanMemoryAllocator #343,
+// 59734bbc637bb9a7cf637cb8351911ac0e7c71f3 by medranSolus via Adam Sawicki.
 //
 // A texture is placed in a piece of a heap of one of three pools of the allocator's: by what the heap
 // may hold (textures that are targets, and those that are not: as the lowest heap tier wants them),

@@ -399,6 +399,7 @@ pub(crate) struct Stage {
     pub(crate) heap_structures: bool,
     /// The stage runs its program's quad mask variant (`Shader::quad_translated`).
     pub(crate) quad: bool,
+    direct: super::Direct,
     /// What a bind reads of the stage's program ([`Plan`]).
     pub(crate) plan: Plan,
 }
@@ -423,6 +424,9 @@ pub(crate) struct Plan {
     /// The tables whose user-data dword the stage reads or whose entries it
     /// names, by root parameter in order.
     pub(crate) tables: Vec<TablePlan>,
+    /// The table constant views it reads through root SRVs of their own
+    /// (`direct_constants`): their entries are in no list of `tables`.
+    pub(crate) direct: Vec<larp_shader::emit::DirectConstant>,
 }
 
 /// One table of a [`Plan`].
@@ -472,7 +476,12 @@ impl Plan {
                 .find(|u| u.root == RootType::Other(sites::USER_RTAS + k as u32))
                 .map(|u| (u.slot, u.dword));
         }
-        let table_used: Vec<_> = t.used.iter().filter(|u| u.root == RootType::Table).copied().collect();
+        // (A constant view read through a root SRV of its own is no list's.)
+        let direct = |u: &larp_shader::UsedResource| {
+            u.kind == larp_shader::ResourceType::Cbv
+                && host.direct_constants.iter().any(|d| (d.table_param, d.entry) == (u.slot, u.table_offset_dwords / 8))
+        };
+        let table_used: Vec<_> = t.used.iter().filter(|u| u.root == RootType::Table && !direct(u)).copied().collect();
         let mut slots: Vec<u8> = host
             .user_data
             .iter()
@@ -540,6 +549,7 @@ impl Plan {
             structure_user,
             table_used,
             tables,
+            direct: host.direct_constants.clone(),
         }
     }
 
@@ -551,18 +561,97 @@ impl Plan {
 
 impl Stage {
     pub(crate) fn translated(&self) -> &Translated {
-        if self.quad { self.shader.quad_translated() } else { self.shader.translated() }
+        self.shader.translation_for(self.quad, self.direct)
             .expect("host pipelines are made from translated shaders")
     }
 }
 
+/// One immutable pipeline owns this hint. A list's id changes every time
+/// its references and diagnostic names are cleared. Another recording
+/// thread may displace the hint, which only costs us a fresh lookup.
+#[derive(Default)]
+pub(crate) struct RecordedOn(std::sync::atomic::AtomicU64);
+
+impl RecordedOn {
+    #[inline]
+    pub(crate) fn once(&self, list: &crate::host::HostList, retain: impl FnOnce()) {
+        use std::sync::atomic::Ordering::{Acquire, Release};
+        let id = list.id();
+        if self.0.load(Acquire) != id {
+            retain();
+            self.0.store(id, Release);
+        }
+    }
+}
+
+/// The dwords D3D12 allows a root signature.
+const ROOT_DWORDS: u32 = 64;
+
+/// Which translation each of a pipeline's stages runs for its root signature to fit
+/// [`ROOT_DWORDS`], `cost(k, direct)` being the dwords stage `k` takes translated so
+/// ([`stage_dwords`]; None: it has no such translation, or no other than the one before).
+/// Each its program's own while they fit. Past that the largest stage first shares
+/// (`Direct::Shared`: two stages translated so always fit), and only if they still do not
+/// fit, the largest first reads every table constant view through the lists, as before
+/// any had a root SRV: a pipeline that fit then still fits. A translation is asked for
+/// (made) only when the ones before it did not fit. The stages may still not fit (the
+/// pipeline is refused, as it was).
+fn fit(stages: usize, mut cost: impl FnMut(usize, super::Direct) -> Option<u32>) -> Option<Vec<super::Direct>> {
+    use super::Direct;
+    let mut runs = vec![Direct::Most; stages];
+    let mut dwords = (0..stages).map(|k| cost(k, Direct::Most)).collect::<Option<Vec<u32>>>()?;
+    for fewer in [Direct::Shared, Direct::Lists] {
+        let mut asked = vec![false; stages];
+        while dwords.iter().sum::<u32>() > ROOT_DWORDS {
+            let Some(k) = (0..stages).filter(|&k| !asked[k]).max_by_key(|&k| dwords[k]) else { break };
+            asked[k] = true;
+            if let Some(d) = cost(k, fewer).filter(|&d| d < dwords[k]) {
+                (runs[k], dwords[k]) = (fewer, d);
+            }
+        }
+    }
+    Some(runs)
+}
+/// Whether root view `slot` of `kind` is bound as a one-view table: the title's root
+/// UAVs, a view of the buffer's host copy whose size bounds the shader's writes, and
+/// our table lists (`SLOT_TABLES`), which the view of the scratch chunk bounds.
+/// Everything else is a root descriptor: the title's root SRVs and constant views, at
+/// their bytes in the host copy (`crate::draw`), and ours (the tables of strides and of
+/// raw view shifts, the directory of title memory by address and its fault notes, ray
+/// tracing's, the tables' constant views read directly).
+fn one_view_table(kind: D3D12_ROOT_PARAMETER_TYPE, slot: u8) -> bool {
+    if kind == D3D12_ROOT_PARAMETER_TYPE_UAV {
+        !(slot == larp_shader::emit::SLOT_FAULTS
+            || slot == larp_shader::emit::sites::SLOT_RT_COUNTS
+            || crate::rt::is_positions_slot(slot))
+    } else {
+        kind == D3D12_ROOT_PARAMETER_TYPE_SRV && slot == larp_shader::emit::SLOT_TABLES
+    }
+}
+
+/// The root signature dwords a stage translated as `t` takes (`build_once`'s layout):
+/// its user data, one a one-view table ([`one_view_table`]), two a root view.
+fn stage_dwords(t: &larp_shader::emit::HostShader) -> u32 {
+    let views = |slots: &[u8], kind| slots.iter().map(|&s| if one_view_table(kind, s) { 1 } else { 2 }).sum::<u32>();
+    t.user_data_dwords()
+        + views(&t.root_cbvs, D3D12_ROOT_PARAMETER_TYPE_CBV)
+        + views(&t.root_srvs, D3D12_ROOT_PARAMETER_TYPE_SRV)
+        + views(&t.root_uavs, D3D12_ROOT_PARAMETER_TYPE_UAV)
+}
+
 pub(crate) struct HostPipeline {
+    recorded: RecordedOn,
     /// A compute pipeline (else graphics).
     pub(crate) compute: bool,
     /// A mesh pipeline (graphics without vertex input).
     pub(crate) mesh: bool,
     pub(crate) pso: ID3D12PipelineState,
     pub(crate) mesh_capacity: Option<crate::mesh_capacity::Variants>,
+    pub(crate) counted_mesh: bool,
+    /// 546's costly depth-only combination. Classify once at creation so
+    /// recording it never needs string matching or a second PSO lookup.
+    pub(crate) trace_depth_work: bool,
+    pub(crate) depth_variant: crate::cardzones::DepthVariant,
     pub(crate) root: ID3D12RootSignature,
     /// Vertex, then pixel stage, or the compute stage.
     pub(crate) stages: Vec<Stage>,
@@ -590,6 +679,8 @@ pub(crate) struct HostPipeline {
     /// What the card's time spent in it goes under (`crate::cardzones::pipeline`): made at its
     /// first mark and kept for the run.
     pub(crate) card_name: std::sync::OnceLock<&'static str>,
+    /// Split only the audited mesh family in the existing sampled intervals.
+    pub(crate) family_label: &'static str,
 }
 
 /// How [`with_rect_fallback`] ended.
@@ -644,7 +735,30 @@ fn refuse(reason: &'static str, shaders: &[Arc<Shader>]) -> Option<HostPipeline>
     None
 }
 
+fn family_label(targets: u32, quad: bool, counted: bool) -> &'static str {
+    match (targets, quad, counted) {
+        (1, false, false) => " [vivi:1:plain:fixed]",
+        (1, false, true) => " [vivi:1:plain:counted]",
+        (6, false, false) => " [vivi:6:plain:fixed]",
+        (6, false, true) => " [vivi:6:plain:counted]",
+        (6, true, false) => " [vivi:6:quad:fixed]",
+        (6, true, true) => " [vivi:6:quad:counted]",
+        _ => "",
+    }
+}
+
 impl HostPipeline {
+    /// A-B-A on the same recording still sets the D3D12 pipeline three
+    /// times. Take the two bookkeeping locks only for the first A and B.
+    #[inline]
+    pub(crate) fn retain_on(&self, list: &crate::host::HostList) {
+        self.recorded.once(list, || {
+            list.used_pipeline(&self.name);
+            list.keep_pipeline(&self.pso, &self.root);
+        });
+    }
+
+
     /// A host pipeline for vertex and pixel shaders with the graphics
     /// state `g`, or for one compute shader. With `quad`, the quad mask
     /// variant of the graphics one (`super::quad_pipeline`).
@@ -694,12 +808,26 @@ impl HostPipeline {
         if mesh.is_some() && !host()?.mesh_shaders() {
             return refuse("the host GPU has no mesh shaders (or no shader model 6.6)", shaders);
         }
-        fn translation(s: &Shader, quad: bool) -> Option<&Translated> {
-            if quad { s.quad_translated() } else { s.translated() }
-        }
-        for &(s, _, quad) in &stages {
-            translation(s, quad)?;
-        }
+        use super::Direct;
+        let pick = |k: usize, direct: Direct| {
+            let &(shader, _, quad) = stages.get(k)?;
+            shader.translation_for(quad, direct)
+        };
+        // The optional mesh classification UAV is a root descriptor. Reserve
+        // its two dwords before choosing translations so that enabling direct
+        // bindings does not evict a working 555 probe from a full signature.
+        let reserve = u32::from(!quad && mesh.is_some_and(|s| crate::mesh_capacity::wanted(&s.hash)
+            && !crate::mesh_capacity::counted_only(&s.hash))) * 2;
+        let runs = fit(stages.len(), |k, direct| {
+            let t = &pick(k, Direct::Most)?.host;
+            let cost = match direct {
+                Direct::Most => stage_dwords(t),
+                _ if t.direct_constants.is_empty() => return None,
+                _ => stage_dwords(&pick(k, direct)?.host),
+            };
+            Some(cost + if k == 0 { reserve } else { 0 })
+        })?;
+        let selected = |k: usize| pick(k, *runs.get(k)?);
         let host = host()?;
         // The adapter does not change for the process: ask DXGI once, not
         // once per pipeline.
@@ -721,14 +849,15 @@ impl HostPipeline {
         let user_data = if constants_first(is_amd) {
             let wanted = stages
                 .iter()
-                .map(|&(shader, visibility, quad)| Some((translation(shader, quad)?.host.user_data_dwords(), visibility)))
+                .enumerate()
+                .map(|(k, &(_, visibility, _))| Some((selected(k)?.host.user_data_dwords(), visibility)))
                 .collect::<Option<Vec<_>>>()?;
             hoist_user_data(&mut params, &wanted)
         } else {
             vec![None; stages.len()]
         };
         for (k, &(shader, visibility, quad)) in stages.iter().enumerate() {
-            let translated = translation(shader, quad)?;
+            let translated = selected(k)?;
             let t = &translated.host;
             let mut stage = Stage {
                 shader: shader.clone(),
@@ -741,6 +870,7 @@ impl HostPipeline {
                 heap_structures: crate::shader_replace::heap_structures(&shader.hash),
                 quad,
                 plan: Plan::of(translated),
+                direct: runs[k],
             };
             let dwords = t.user_data_dwords();
             if dwords > 0 && stage.user_data.is_none() {
@@ -766,22 +896,7 @@ impl HostPipeline {
             ] {
                 for &slot in slots {
                     let uav = kind == D3D12_ROOT_PARAMETER_TYPE_UAV;
-                    // A one-view table: the title's root UAVs, a view of
-                    // the buffer's host copy whose size bounds the shader's
-                    // writes, and our table lists (`SLOT_TABLES`), which the
-                    // view of the scratch chunk bounds. Everything else is a
-                    // root descriptor: the title's root SRVs and constant
-                    // views, at their bytes in the host copy
-                    // (`crate::draw`), and ours (the tables of strides and
-                    // of raw view shifts, the directory of title memory by
-                    // address and its fault notes, ray tracing's).
-                    let tabled = if uav {
-                        !(slot == larp_shader::emit::SLOT_FAULTS
-                            || slot == larp_shader::emit::sites::SLOT_RT_COUNTS
-                            || crate::rt::is_positions_slot(slot))
-                    } else {
-                        kind == D3D12_ROOT_PARAMETER_TYPE_SRV && slot == larp_shader::emit::SLOT_TABLES
-                    };
+                    let tabled = one_view_table(kind, slot);
                     if tabled {
                         ranges.push(Box::new(D3D12_DESCRIPTOR_RANGE1 {
                             RangeType: if uav {
@@ -844,8 +959,21 @@ impl HostPipeline {
             }
             bound.push(stage);
         }
-        let capacity_shaders = (!quad).then_some(mesh).flatten().and_then(|s| s.mesh_capacity());
-        let counter_param = capacity_shaders.map(|_| {
+        // A masked draw changes the pixel stage only. For the six-target
+        // family from run 553 the counted mesh has the same bindings and no
+        // probe UAV. Keep the masked pixel bytecode, sample mask and depth
+        // state. Other masked draws retain the original mesh programme.
+        let family = mesh.zip(find("pixel")).is_some_and(|(ms, ps)| {
+            crate::mesh_capacity::family_pair(&ms.hash, &ps.hash)
+        });
+        let masked = family && quad && g.is_some_and(|s| {
+            s.takes_quad_mask() && s.targets.NumRenderTargets == 6
+        });
+        let capacity_shaders = mesh.filter(|_| !quad || masked)
+            .and_then(|s| s.mesh_capacity_for(runs[0]))
+            .filter(|v| !quad || v.variants.is_none());
+        let variants = capacity_shaders.and_then(|p| p.variants.as_ref());
+        let counter_param = variants.map(|_| {
             let param = params.len() as u32;
             params.push(D3D12_ROOT_PARAMETER1 {
                 ParameterType: D3D12_ROOT_PARAMETER_TYPE_UAV,
@@ -868,6 +996,7 @@ impl HostPipeline {
         };
         let root_result = root_signature(&host.device, &params, &samplers, compute.is_some(), deny);
         let (root_result, counter_param) = if root_result.is_err() && counter_param.is_some() {
+            tracing::warn!(target: "larp_gpu::host", ?shaders, "mesh capacity: root refused, keeping original bindings");
             params.pop();
             (root_signature(&host.device, &params, &samplers, false, deny), None)
         } else {
@@ -886,7 +1015,7 @@ impl HostPipeline {
         // Only names the cached blobs from here on.
         root_blob.extend(places);
         let code = |i: usize| {
-            stages.get(i).and_then(|&(s, _, quad)| translation(s, quad)).map_or(
+            selected(i).map_or(
                 D3D12_SHADER_BYTECODE::default(),
                 |t| D3D12_SHADER_BYTECODE {
                     pShaderBytecode: t.host.dxil.as_ptr().cast(),
@@ -896,7 +1025,7 @@ impl HostPipeline {
         };
         // The same code as bytes for the pipeline's name on disk, borrowed
         // (a stage's DXIL runs to hundreds of kilobytes).
-        let dxil = |i: usize| code_slice(stages.get(i).and_then(|&(s, _, quad)| translation(s, quad)));
+        let dxil = |i: usize| code_slice(selected(i));
         if compute.is_some() {
             let desc = D3D12_COMPUTE_PIPELINE_STATE_DESC {
                 // SAFETY: a borrowed pointer the description never releases.
@@ -930,8 +1059,12 @@ impl HostPipeline {
             return Some(HostPipeline {
                 compute: true,
                 mesh: false,
+                family_label: "",
                 pso,
                 mesh_capacity: None,
+                counted_mesh: false,
+                trace_depth_work: false,
+                depth_variant: Default::default(),
                 root,
                 stages: bound,
                 name: format!("{shaders:?}"),
@@ -942,6 +1075,7 @@ impl HostPipeline {
                 samples: 1,
                 sample_mask: u32::MAX,
                 quad_stage: false,
+                recorded: RecordedOn::default(),
                 card_name: std::sync::OnceLock::new(),
             });
         }
@@ -969,11 +1103,23 @@ impl HostPipeline {
         let state = if quad { format!("{} quad mask", g.describe()) } else { g.describe() };
         if mesh.is_some() {
             // "triangles": the stream names its topology (`mesh_pipeline`).
-            let name = super::blobs::name("mesh triangles", &root_blob, &[dxil(0), dxil(1)], &state);
+            let counted = capacity_shaders.and_then(|v| v.counted.as_ref());
+            let build_mesh = |bytes: &[u8]| {
+                let name = super::blobs::name("mesh triangles", &root_blob, &[bytes, dxil(1)], &state);
+                let ms = D3D12_SHADER_BYTECODE { pShaderBytecode: bytes.as_ptr().cast(), BytecodeLength: bytes.len() };
+                mesh_pipeline(&host.device, &root, ms, code(1), g, sample_mask, depth_bounds, &name)
+            };
+            let mut counted_mesh = counted.is_some();
             // Before the host compiles it: a crash in the driver's compiler
             // leaves this line without the "made" line after it.
             tracing::trace!(?shaders, "host pipeline: creating");
-            let pso = match mesh_pipeline(&host.device, &root, code(0), code(1), g, sample_mask, depth_bounds, &name) {
+            let primary = build_mesh(counted.map_or_else(|| dxil(0), |t| t.dxil.as_slice()));
+            let pso = match primary.or_else(|error| {
+                if !counted_mesh || super::blobs::passed_over() { return Err(error); }
+                counted_mesh = false;
+                tracing::warn!(target: "larp_gpu::host", %error, ?shaders, "mesh capacity: counted pipeline refused, using original");
+                build_mesh(dxil(0))
+            }) {
                 Ok(pso) => pso,
                 // Its blob is on disk: not made now (`super::blobs::unless_on_disk`).
                 Err(_) if super::blobs::passed_over() => return None,
@@ -983,17 +1129,29 @@ impl HostPipeline {
                     return None;
                 }
             };
-            let mesh_capacity = counter_param.zip(capacity_shaders).and_then(|(counter_param, (probe, small))| {
+            let mesh_capacity = counter_param.zip(variants).and_then(|(counter_param, (probe, small))| {
+                let _primary = super::blobs::preserve_primary_name();
                 let bytecode = |bytes: &[u8]| D3D12_SHADER_BYTECODE {
                     pShaderBytecode: bytes.as_ptr().cast(),
                     BytecodeLength: bytes.len(),
                 };
                 let small_name = super::blobs::name("mesh 32", &root_blob, &[&small.dxil, dxil(1)], &state);
                 let small = mesh_pipeline(&host.device, &root, bytecode(&small.dxil), code(1),
-                    g, sample_mask, depth_bounds, &small_name).ok()?;
-                let probe_name = super::blobs::name("mesh capacity probe", &root_blob, &[&probe.dxil], &state);
+                    g, sample_mask, depth_bounds, &small_name).inspect_err(|e| {
+                        // Warmup returns E_ABORT itself for a cached sibling.
+                        // Only suppress that skip, never an actual driver error.
+                        if !super::blobs::passed_over() {
+                            tracing::warn!(target: "larp_gpu::host", error = %e, ?shaders, "mesh capacity: 32-slot pipeline refused");
+                        }
+                    }).ok()?;
+                let check = mesh_probe_state(g);
+                let probe_name = super::blobs::name("mesh capacity check", &root_blob, &[&probe.dxil], &check.describe());
                 let probe = mesh_pipeline(&host.device, &root, bytecode(&probe.dxil),
-                    D3D12_SHADER_BYTECODE::default(), g, sample_mask, depth_bounds, &probe_name).ok()?;
+                    D3D12_SHADER_BYTECODE::default(), &check, u32::MAX, false, &probe_name).inspect_err(|e| {
+                        if !super::blobs::passed_over() {
+                            tracing::warn!(target: "larp_gpu::host", error = %e, ?shaders, "mesh capacity: probe pipeline refused");
+                        }
+                    }).ok()?;
                 Some(crate::mesh_capacity::Variants { probe, small, counter_param })
             });
             tracing::trace!(?shaders, "host mesh pipeline: made");
@@ -1001,8 +1159,14 @@ impl HostPipeline {
             return Some(HostPipeline {
                 compute: false,
                 mesh: true,
+                family_label: if family {
+                    family_label(g.targets.NumRenderTargets, quad, counted_mesh)
+                } else { "" },
                 pso,
                 mesh_capacity,
+                counted_mesh,
+                trace_depth_work: false,
+                depth_variant: Default::default(),
                 root,
                 stages: bound,
                 name: format!("{shaders:?}"),
@@ -1013,6 +1177,7 @@ impl HostPipeline {
                 samples: g.samples.Count.max(1),
                 sample_mask: g.sample_mask,
                 quad_stage: quad_stage.is_some(),
+                recorded: RecordedOn::default(),
                 card_name: std::sync::OnceLock::new(),
             });
         }
@@ -1023,8 +1188,8 @@ impl HostPipeline {
         // fall back on what `draw` does for rectangles.
         let mut rect_gs = None;
         if g.topology.0 == RECTANGLES {
-            let ps = stages.get(1).and_then(|&(s, _, quad)| translation(s, quad));
-            let vs = &stages[0].0.translated()?.host.dxil;
+            let ps = selected(1);
+            let vs = &selected(0)?.host.dxil;
             match larp_shader::emit::rect_list_gs(vs, ps.map(|t| &t.host.dxil[..])) {
                 Ok(gs) => rect_gs = Some(gs),
                 Err(e) => tracing::warn!(error = %e, ?shaders, "rectangle geometry stage: not made, the draws fall back"),
@@ -1129,8 +1294,18 @@ impl HostPipeline {
         Some(HostPipeline {
             compute: false,
             mesh: false,
+            family_label: "",
             pso,
             mesh_capacity: None,
+            counted_mesh: false,
+            trace_depth_work: crate::cardzones::times()
+                && g.targets.NumRenderTargets == 0 && g.depth.DepthEnable.as_bool()
+                && matches!(shaders, [v, p] if v.hash == "5d627391703fcb4c" && p.hash == "4a399c417a239bc8"),
+            depth_variant: crate::cardzones::DepthVariant {
+                compare: g.depth.DepthFunc.0, write: g.depth.DepthWriteMask.0,
+                cull: g.rasterizer.CullMode.0, bias: g.rasterizer.DepthBias,
+                slope: g.rasterizer.SlopeScaledDepthBias.to_bits(),
+            },
             root,
             stages: bound,
             name: format!("{shaders:?}"),
@@ -1140,6 +1315,7 @@ impl HostPipeline {
             samples: g.samples.Count.max(1),
             sample_mask: g.sample_mask,
             quad_stage: quad_stage.is_some(),
+            recorded: RecordedOn::default(),
             card_name: std::sync::OnceLock::new(),
             state: {
                 let (d, r, b) = (&g.depth, &g.rasterizer, &g.blend.RenderTarget[0]);
@@ -1329,6 +1505,24 @@ fn graphics_depth_bounds_pipeline(
         };
         stream_pipeline(device, &mut stream, name, "graphics")
     }
+}
+
+/// The check has no pixel shader or raster output. Inheriting the draw
+/// state gave E_INVALIDARG for all 21 sampled PSOs on the 3070 Laptop.
+/// Keep the bound attachment formats, disable depth, stencil and colour
+/// writes, and leave the actual rendering PSOs unchanged.
+fn mesh_probe_state(g: &GraphicsState) -> GraphicsState {
+    let mut check = GraphicsState {
+        targets: g.targets,
+        samples: g.samples,
+        depth_format: g.depth_format,
+        ..GraphicsState::default()
+    };
+    check.depth.DepthEnable = false.into();
+    check.depth.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+    check.depth.StencilEnable = false.into();
+    for target in &mut check.blend.RenderTarget { target.RenderTargetWriteMask = 0; }
+    check
 }
 
 /// A mesh pipeline from the title's graphics state: the pipeline-state
@@ -1801,5 +1995,100 @@ mod quad_mask_tests {
     fn the_default_state_does_not_take_the_quad_mask() {
         // Topology undefined and no depth format: not prewarmed.
         assert!(!GraphicsState::default().takes_quad_mask());
+    }
+}
+
+#[cfg(test)]
+mod direct_tests {
+    use super::*;
+    use larp_shader::emit::{DirectConstant, SLOT_DIRECT_BASE, SLOT_TABLES};
+    use larp_shader::{ResourceType, UsedResource};
+
+    /// A stage's plan keeps its root SRVs of table constant views, and names
+    /// their entries in no table's list: a table read only so has none.
+    #[test]
+    fn a_plan_lists_no_entry_read_through_a_root_srv_of_its_own() {
+        let used = |slot, dwords, kind| UsedResource {
+            kind,
+            root: larp_shader::RootType::Table,
+            table_offset_dwords: dwords,
+            lower_bound: 0,
+            stride: 0,
+            dwords: 4,
+            user_data: slot,
+            slot,
+        };
+        let mut host = larp_shader::emit::host::stub_ps();
+        let d = DirectConstant { root_slot: SLOT_DIRECT_BASE, table_param: 1, entry: 2, end: 48 };
+        host.root_srvs = vec![SLOT_TABLES, SLOT_DIRECT_BASE];
+        host.direct_constants = vec![d];
+        let t = Translated {
+            host,
+            used: vec![used(1, 0, ResourceType::Srv), used(1, 16, ResourceType::Cbv), used(2, 16, ResourceType::Cbv)],
+            stores: false,
+            stores_by_address: false,
+            stores_images: false,
+            threads: None,
+            replaced: false,
+        };
+        let plan = Plan::of(&t);
+        assert_eq!(plan.direct, [d]);
+        assert!(plan.lists);
+        assert_eq!(plan.tables.iter().map(|t| t.slot).collect::<Vec<_>>(), [1, 2]);
+        assert_eq!(plan.tables[0].named, [Some(ResourceType::Srv)]);
+        assert_eq!(plan.tables[1].named, [None, None, Some(ResourceType::Cbv)]);
+        // Read through its root SRV alone: no table to list.
+        let mut t = t;
+        t.used.retain(|u| u.slot == 1 && u.kind == ResourceType::Cbv);
+        t.host.root_srvs = vec![SLOT_DIRECT_BASE];
+        let plan = Plan::of(&t);
+        assert!(!plan.lists && plan.tables.is_empty() && plan.table_used.is_empty());
+        assert_eq!(plan.direct, [d]);
+    }
+
+    /// Stages that fit run their programs' own translations; past 64 dwords the largest
+    /// shares first, and a stage reads every view through the lists only if sharing did
+    /// not fit. No translation is asked for that is not needed, and a stage with no
+    /// other translation keeps its own.
+    #[test]
+    fn stages_past_the_root_signature_give_up_root_srvs_largest_first() {
+        use super::super::Direct::{Lists, Most, Shared};
+        let fitted = |costs: &[[Option<u32>; 3]]| {
+            let mut asked = Vec::new();
+            let runs = fit(costs.len(), |k, d| {
+                asked.push((k, d));
+                costs[k][[Most, Shared, Lists].iter().position(|&x| x == d).unwrap()]
+            });
+            (runs, asked)
+        };
+        let s = |a, b, c| [Some(a), Some(b), Some(c)];
+        // They fit: nothing else is asked for.
+        assert_eq!(fitted(&[s(31, 29, 25), s(33, 29, 21)]), (Some(vec![Most, Most]), vec![(0, Most), (1, Most)]));
+        // 35 + 37: the pixel stage shares, and the mesh stage keeps every view.
+        let (runs, asked) = fitted(&[s(35, 29, 25), s(37, 29, 21)]);
+        assert_eq!(runs, Some(vec![Most, Shared]));
+        assert_eq!(asked[2..], [(1, Shared)]);
+        // 39 + 37: both share (30 each always fit).
+        assert_eq!(fitted(&[s(39, 30, 27), s(37, 30, 25)]).0, Some(vec![Shared, Shared]));
+        // A stage past 30 with no view through a root SRV (no other translation): the other
+        // shares, then reads through the lists.
+        assert_eq!(fitted(&[[Some(40), None, None], s(37, 29, 21)]).0, Some(vec![Most, Lists]));
+        // A translation that takes no fewer dwords is not taken.
+        assert_eq!(fitted(&[s(33, 33, 29), s(33, 29, 27)]).0, Some(vec![Most, Shared]));
+        // Nothing fits: left for the refusal; and a stage that does not translate.
+        assert_eq!(fitted(&[[Some(70), None, None]]).0, Some(vec![Most]));
+        assert_eq!(fitted(&[[None; 3]]).0, None);
+    }
+
+    /// A stage's dwords are its user data, one for each one-view table (the lists', a
+    /// title root UAV's) and two for each root view (a root SRV of a table constant view).
+    #[test]
+    fn stage_dwords_count_user_data_tables_and_root_views() {
+        let mut s = larp_shader::emit::host::stub_ps();
+        s.user_data = vec![larp_shader::emit::UserData { index: 5, slot: 0, root: larp_shader::RootType::Constants, dword: 5 }];
+        s.root_srvs = vec![SLOT_TABLES, SLOT_DIRECT_BASE, SLOT_DIRECT_BASE + 1];
+        s.root_cbvs = vec![3];
+        s.root_uavs = vec![1, larp_shader::emit::SLOT_FAULTS];
+        assert_eq!(stage_dwords(&s), 8 + (1 + 2 + 2) + 2 + (1 + 2));
     }
 }

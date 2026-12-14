@@ -153,15 +153,29 @@ enum Place {
     Middle = 0,
     Corner = 1,
     Top = 2,
+    Meters = 3,
 }
 
-const PLACES: [Place; 3] = [Place::Middle, Place::Corner, Place::Top];
+const PLACES: [Place; 4] = [Place::Middle, Place::Meters, Place::Corner, Place::Top];
 
 /// A place's panel: whether it shows, and the panel with its number (one
 /// more at each show, over all places).
 struct Slot {
     shown: AtomicBool,
     panel: Mutex<Option<(u64, Content)>>,
+}
+
+impl Slot {
+    /// Text is rasterised on the next present. Give it a fresh number
+    /// when F10 changes its scale, even between two updates of the rate.
+    /// Painted strips already contain pixels at their own scale and are
+    /// replaced by the painter at its normal refresh.
+    fn resize_text(&self) {
+        let mut panel = self.panel.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((number, Content::Panel(_))) = panel.as_mut() {
+            *number = NUMBER.fetch_add(1, Ordering::Relaxed) + 1;
+        }
+    }
 }
 
 /// Paints a picture for an output `width` x `height`: its size and its
@@ -176,7 +190,7 @@ enum Content {
     Painted(Painter),
 }
 
-static SLOTS: [Slot; 3] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 3];
+static SLOTS: [Slot; PLACES.len()] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; PLACES.len()];
 /// Whether any panel shows: the one thing the present reads while none does.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 /// Held while a place's flag and [`SHOWN`] change together, so that one
@@ -206,17 +220,26 @@ fn take_away(place: Place) {
 /// Shows `panel` in the middle from the next present on, in place of the
 /// one shown there.
 pub fn show(panel: Panel) {
+    take_away(Place::Meters);
     put(Place::Middle, panel);
 }
 
 /// Shows in the middle, from the next present on, the picture `painter`
 /// paints for the output (called again on each show and output change).
 pub fn show_painted(painter: Painter) {
+    take_away(Place::Meters);
     put_content(Place::Middle, Content::Painted(painter));
+}
+
+/// An independently refreshed part of F10, small enough to update without
+/// repainting or uploading the entire menu when only memory figures change.
+pub fn show_meters(painter: Painter) {
+    put_content(Place::Meters, Content::Painted(painter));
 }
 
 /// Shows no panel in the middle from the next present on.
 pub fn hide() {
+    take_away(Place::Meters);
     take_away(Place::Middle);
 }
 
@@ -935,6 +958,25 @@ mod copy {
     /// Between the corner's panel and the output's edges, before scaling.
     const CORNER_INSET: u32 = 16;
 
+    /// F10's size applies to the detailed counter too. Keep the whole
+    /// panel on screen when DPI or a long translation limits the fit.
+    fn detail_scale(base: f32, factor: f32, (w, h): (u32, u32), (width, height): (u32, u32)) -> f32 {
+        (base * factor)
+            .min(width as f32 / (w + 2 * CORNER_INSET) as f32)
+            .min(height as f32 / (h + 2 * CORNER_INSET) as f32)
+            .max(0.25)
+    }
+
+    #[test]
+    fn detailed_counter_scales_about_the_dpi_default_and_fits_the_output() {
+        let normal = (384, 540);
+        for factor in [0.5, 1.0, 1.5, 2.0] {
+            assert_eq!(detail_scale(0.75, factor, normal, (1920, 1080)), 0.75 * factor);
+        }
+        assert_eq!(detail_scale(2.0, 1.5, normal, (1280, 720)), 720.0 / 572.0);
+        assert_eq!(detail_scale(1.0, 2.0, (992, 500), (768, 1080)), 0.75);
+    }
+
     /// The scale the corner's panel is drawn at: the monitor's scale for
     /// text (its DPI over 96) times how much the picture is stretched into
     /// the window, so that the panel is as large on the screen as the
@@ -948,7 +990,7 @@ mod copy {
         ((dpi as f32 / 96.0 * AT_96_DPI * stretch * 8.0).round() / 8.0).clamp(0.5, 4.0)
     }
 
-    static DRAWN: [Mutex<Option<Drawn>>; 3] = [const { Mutex::new(None) }; 3];
+    static DRAWN: [Mutex<Option<Drawn>>; PLACES.len()] = [const { Mutex::new(None) }; PLACES.len()];
 
     fn texel(format: DXGI_FORMAT) -> Option<Texel> {
         Some(match format {
@@ -1004,14 +1046,18 @@ mod copy {
         let (fx, fy) = (sq.0 as f32 / 4096.0, sq.1 as f32 / 4096.0);
         let draw = |panel: &Panel| {
             let (picture, inset) = match place {
+                Place::Meters => return None, // always painted
                 Place::Middle => {
                     let s = scale(panel, width, height);
                     (s > 0).then_some(())?;
                     (raster(panel, Look::menu(s)), 0)
                 }
                 Place::Corner | Place::Top => {
-                    let look = Look::corner(corner_scale(height));
+                    let mut look = Look::corner(corner_scale(height));
                     let (w, h) = size(panel, &look);
+                    if place == Place::Corner {
+                        look.scale = detail_scale(look.scale, super::panels::scale(), (w, h), (width, height));
+                    }
                     (look.px(w + 2 * CORNER_INSET) <= width && look.px(h + 2 * CORNER_INSET) <= height).then_some(())?;
                     (raster(panel, look), look.px(CORNER_INSET))
                 }
@@ -1072,6 +1118,7 @@ mod copy {
         }
         let (x, y) = match place {
             Place::Middle => ((width - f.Width) / 2, (height - f.Height) / 2),
+            Place::Meters => meter_position(d, f.Width),
             Place::Corner => super::panels::place((f.Width, f.Height), (width, height), inset),
             Place::Top => ((width - f.Width) / 2, inset),
         };
@@ -1094,6 +1141,16 @@ mod copy {
         Some(buffer.clone())
     }
 
+    // Anchor to the same centred 16:9 area as F10, including the correction
+    // applied to both paintings when the output is stretched.
+    fn meter_position(d: &Drawn, strip: u32) -> (u32, u32) {
+        let (w, h, _, (sx, sy)) = d.output;
+        let k = (w as f32 / 1920.0).min(h as f32 / 1080.0);
+        let right = (w as f32 * 0.5 + 960.0 * k * sx as f32 / 4096.0).round() as u32;
+        let top = (h as f32 * 0.5 - 540.0 * k * sy as f32 / 4096.0).round() as u32;
+        (right.min(w).saturating_sub(strip), top)
+    }
+
     /// The painted picture in `d`, blended over the middle of the output.
     fn blended(
         host: &crate::host::Host,
@@ -1111,6 +1168,7 @@ mod copy {
             return None;
         }
         let at = match place {
+            Place::Meters => meter_position(d, f.Width),
             Place::Corner => super::panels::place((f.Width, f.Height), (width, height), (14 * height).div_ceil(941)),
             _ => ((width - f.Width) / 2, (height - f.Height) / 2),
         };

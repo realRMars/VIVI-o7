@@ -98,9 +98,9 @@ pub(super) fn sized(size: super::perf::Size) {
     if size != super::perf::Size::Small {
         *held = None;
     }
-    if size == super::perf::Size::Off {
-        super::hide_corner();
-    }
+    // A previously drawn detailed panel must disappear even during the
+    // mini recorder's first sampling interval (and the reverse).
+    super::hide_corner();
 }
 
 impl Recorder {

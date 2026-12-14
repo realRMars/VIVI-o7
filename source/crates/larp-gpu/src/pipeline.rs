@@ -64,7 +64,40 @@ pub(crate) struct Shader {
     translated: OnceLock<Option<Translated>>,
     /// A pixel program's quad mask variant ([`Shader::quad_translated`]).
     quad: OnceLock<Option<Translated>>,
-    mesh_capacity: OnceLock<Option<(larp_shader::emit::HostShader, larp_shader::emit::HostShader)>>,
+    // Allocate the alternate translations only for pipelines whose combined
+    // root signature exceeds 64 dwords. Keep ordinary and masked PS distinct.
+    fewer: [[OnceLock<Option<Box<Translated>>>; 2]; 2],
+    mesh_capacity: [OnceLock<Option<Box<MeshPrograms>>>; 3],
+}
+
+/// How many of a program's table constant views a translation of it reads through root
+/// SRVs of their own (`larp_shader::emit::DirectConstant`), from the most root signature
+/// dwords taken to the fewest.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Direct {
+    /// Those a program alone may take (`larp_shader::emit::with_shared_root`'s other).
+    #[default]
+    Most,
+    /// Those that keep it to the half two stages can always share.
+    Shared,
+    /// None: every one through the lists (`larp_shader::emit::with_lists`).
+    Lists,
+}
+
+impl Direct {
+    /// Apply the same binding budget to the normal and counted mesh variants.
+    fn in_scope<T>(self, f: impl FnOnce() -> T) -> T {
+        match self {
+            Self::Most => f(),
+            Self::Shared => larp_shader::emit::with_shared_root(f),
+            Self::Lists => larp_shader::emit::with_lists(f),
+        }
+    }
+}
+
+pub(crate) struct MeshPrograms {
+    variants: Option<(larp_shader::emit::HostShader, larp_shader::emit::HostShader)>,
+    counted: Option<larp_shader::emit::HostShader>,
 }
 
 impl std::fmt::Debug for Shader {
@@ -113,7 +146,8 @@ fn shader_hashed(stage: &'static str, bytes: &[u8], full: blake3::Hash) -> Arc<S
                 container: bytes.to_vec(),
                 translated: OnceLock::new(),
                 quad: OnceLock::new(),
-                mesh_capacity: OnceLock::new(),
+                fewer: Default::default(),
+                mesh_capacity: Default::default(),
             })
         })
         .clone()
@@ -140,16 +174,38 @@ pub(crate) struct Translated {
 }
 
 impl Shader {
-    pub(crate) fn mesh_capacity(&self) -> Option<&(larp_shader::emit::HostShader, larp_shader::emit::HostShader)> {
+    #[cfg(test)]
+    pub(crate) fn mesh_capacity(&self) -> Option<&MeshPrograms> {
+        self.mesh_capacity_for(Direct::Most)
+    }
+
+    /// Alternate binding plans must preserve the PS mask, even when it is
+    /// the pixel stage that needs to give up direct views for the mesh.
+    pub(crate) fn translation_for(&self, quad: bool, direct: Direct) -> Option<&Translated> {
+        let mode = match direct {
+            Direct::Most => return if quad { self.quad_translated() } else { self.translated() },
+            Direct::Shared => 0,
+            Direct::Lists => 1,
+        };
+        self.fewer[usize::from(quad)][mode].get_or_init(|| {
+            let t = translate(&self.container, quad, direct)
+                .inspect_err(|e| tracing::warn!(hash = %self.hash, error = %e, ?direct, "shader: no translation with fewer root SRVs"))
+                .ok()?;
+            KEPT[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            KEPT[3].fetch_add(t.host.dxil.len() as u64, std::sync::atomic::Ordering::Relaxed);
+            Some(Box::new(t))
+        }).as_deref()
+    }
+
+    pub(crate) fn mesh_capacity_for(&self, direct: Direct) -> Option<&MeshPrograms> {
         if !crate::mesh_capacity::wanted(&self.hash) {
             return None;
         }
-        self.mesh_capacity.get_or_init(|| {
-            let normal = self.translated()?;
+        self.mesh_capacity[direct as usize].get_or_init(|| direct.in_scope(|| {
+            let normal = self.translation_for(false, direct)?;
             if normal.replaced || normal.stores || normal.stores_images || !normal.host.root_uavs.is_empty() {
                 return None;
             }
-            let (probe, small) = larp_shader::emit::translate_mesh_capacity(&self.container).ok()?;
             // Every live binding is supplied by the baseline stage. The
             // probe alone gets the additional list-local UAV.
             let same_inputs = |v: &larp_shader::emit::HostShader| {
@@ -158,14 +214,30 @@ impl Shader {
                     && v.root_cbvs == normal.host.root_cbvs
                     && v.root_srvs == normal.host.root_srvs
                     && v.half_views == normal.host.half_views
+                    && v.direct_constants == normal.host.direct_constants
                     && v.slot_views == normal.host.slot_views
                     && v.root_indexed_views == normal.host.root_indexed_views
             };
-            (same_inputs(&probe) && same_inputs(&small)
-                && small.root_uavs.is_empty()
-                && probe.root_uavs == [larp_shader::emit::SLOT_MESH_FITS])
-                .then_some((probe, small))
-        }).as_ref()
+            if crate::mesh_capacity::counted_only(&self.hash) {
+                let counted = larp_shader::emit::translate_mesh_counted(&self.container).ok()?;
+                if !same_inputs(&counted) || !counted.root_uavs.is_empty()
+                    || counted.stage != normal.host.stage || counted.samplers != normal.host.samplers
+                    || counted.constant_reads != normal.host.constant_reads
+                {
+                    return None;
+                }
+                return Some(Box::new(MeshPrograms { variants: None, counted: Some(counted) }));
+            }
+            let (probe, small) = larp_shader::emit::translate_mesh_capacity(&self.container).ok()?;
+            if !same_inputs(&probe) || !same_inputs(&small) || !small.root_uavs.is_empty()
+                || probe.root_uavs != [larp_shader::emit::SLOT_MESH_FITS] {
+                return None;
+            }
+            let counted = larp_shader::emit::translate_mesh_counted(&self.container)
+                .inspect_err(|e| tracing::warn!(error = %e, shader = %self.hash, "mesh capacity: using declared counts"))
+                .ok().filter(|t| same_inputs(t) && t.root_uavs.is_empty());
+            Some(Box::new(MeshPrograms { variants: Some((probe, small)), counted }))
+        })).as_deref()
     }
 
     /// The translation, made on first use; a shader that does not
@@ -175,7 +247,15 @@ impl Shader {
             &self.translated,
             || {
                 let zone = larp_tracy::zone!("shader translation", "{} {}", self.stage, self.hash);
-                let mut done = translate(&self.container, false);
+                // Replacement shader interfaces use the list layout. Never
+                // promote their entries even if a native lowering could.
+                let mode = if larp_shader::emit::direct_constants_enabled()
+                    && crate::shader_replace::has(&self.hash, self.stage) {
+                    Direct::Lists
+                } else {
+                    Direct::Most
+                };
+                let mut done = translate(&self.container, false, mode);
                 drop(zone);
                 // A program that does not translate, with a replacement whose interface is made
                 // from the console layout (`shader_replace::without_translation`).
@@ -317,7 +397,7 @@ impl Shader {
                     return None;
                 }
                 let zone = larp_tracy::zone!("shader translation (quad mask variant)", "{}", self.hash);
-                let done = translate(&self.container, true);
+                let done = translate(&self.container, true, Direct::Most);
                 drop(zone);
                 match done {
                     Ok(t) => {
@@ -420,7 +500,8 @@ pub(crate) fn quad_mask_stage(first: &Shader) -> Option<Arc<Shader>> {
         container: Vec::new(),
         translated,
         quad: OnceLock::new(),
-        mesh_capacity: OnceLock::new(),
+        fewer: Default::default(),
+        mesh_capacity: Default::default(),
     }))
 }
 
@@ -439,7 +520,7 @@ fn untranslated(container: &[u8], hash: &str, stage: &str) -> Option<Translated>
 
 /// The translation of `container`, or with `quad_masked` its quad mask variant
 /// (`larp_shader::emit::translate_quad_masked`).
-fn translate(container: &[u8], quad_masked: bool) -> Result<Translated, String> {
+fn translate(container: &[u8], quad_masked: bool, direct: Direct) -> Result<Translated, String> {
     use larp_shader::{Container, FourCC};
     // The translation depends on it (a view index past a capped heap).
     crate::descriptor::host::probe_view_limit();
@@ -448,11 +529,7 @@ fn translate(container: &[u8], quad_masked: bool) -> Result<Translated, String> 
         Some(part) => larp_shader::native_programs(part.data).map_err(|e| e.to_string())?,
         None => Vec::new(),
     };
-    let host = if quad_masked {
-        crate::shader_cache::host_shader_quad_masked(container)?
-    } else {
-        crate::shader_cache::host_shader(container)?
-    };
+    let host = direct.in_scope(|| crate::shader_cache::host_shader_for(container, quad_masked, direct))?;
     Ok(native_half(host, programs))
 }
 

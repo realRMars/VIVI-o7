@@ -100,6 +100,26 @@ use std::sync::{Arc, Mutex, OnceLock};
 use windows::Win32::Graphics::Direct3D12::*;
 
 mod early;
+
+#[cfg(test)]
+pub(crate) fn check_early_placements<T>(mut place: impl FnMut(u64) -> Option<(T, u64)>) -> Vec<T> {
+    // Isolated device test. Use the production cell, allocator and size.
+    let cells: Vec<_> = (0..193).map(|_| early::Early::<T>::default()).collect();
+    for (i, cell) in cells.iter().enumerate() {
+        if i == 64 {
+            cell.offer(false, || Some(early::Room::Normal), |_| panic!("ordinary slots already occupied"));
+        }
+        cell.offer(true, || Some(early::Room::Normal), &mut place);
+    }
+    let [_, misses, _, capacity, pending, bytes, _, extra, retried] = early::report();
+    assert_eq!((misses, capacity, pending, extra, retried), (0, 2, 192, 128, 1));
+    assert!(bytes > 0 && bytes <= 64 * early::LIMIT);
+    let textures: Vec<_> = cells.iter().filter_map(|c| c.claim()).collect();
+    assert_eq!(textures.len(), 192);
+    assert_eq!(early::report()[4..6], [0, 0]);
+    eprintln!("192 prepared textures, 128 priority placements, {bytes} bytes, zero reservations after claim");
+    textures
+}
 mod upload_pool;
 
 use crate::submitzones::slow::{Part, TextureClock};
@@ -585,13 +605,23 @@ impl Hosted {
     }
 
     /// Only a successful mip upload offers work, outside both MIPS and
-    /// QUEUE. Stay below the existing trim target at the last sample.
-    /// The shim additionally forbids heap growth even for a stale sample.
-    pub(crate) fn prepare_mip(&self) {
+    /// QUEUE. Above the trim target only a final read can try a small
+    /// existing placement. The shim forbids heap growth even for a stale sample.
+    pub(crate) fn prepare_mip(&self, ready: bool) {
         if self.made.get().is_none() {
             self.early.offer(
-                || crate::cardmem::last_figures().is_some_and(|f| f.used < f.target()),
-                || crate::resource::placed_host_texture(&self.title, early::LIMIT),
+                ready,
+                || crate::cardmem::last_figures().map(|f| early::room(f.used, f.target(), f.budget)),
+                |limit| {
+                    // Avoid a speculative driver query for obviously large
+                    // images. Even BC1 needs four bits per top-level pixel.
+                    if limit < early::LIMIT && self.desc.Width.saturating_mul(u64::from(self.desc.Height)) > 2 * limit {
+                        return None;
+                    }
+                    let item = crate::resource::placed_host_texture(&self.title, limit)?;
+                    let bytes = item.1.unwrap_or(early::LIMIT);
+                    Some((item, bytes))
+                },
             );
         }
     }
@@ -1007,6 +1037,7 @@ fn read_late(late: &Late, by_drain: bool) {
     let memory = footprints.and_then(|f| {
         upload_then(
             f.total,
+            false, // A drain can join the late reader, so neither waits for mip workers.
             // A release may have dropped it while the host texture was made
             // (no lock held): no memory is cut and nothing reserved then.
             |q| q.may_reserve(matches!(*late.state(), Bytes::Reading), by_drain, f.total),
@@ -1111,11 +1142,40 @@ pub(crate) struct UploadPage {
 pub(crate) type UploadBuffer = Arc<UploadPage>;
 type Arena = upload_pool::Arena<UploadPage>;
 
-/// Drop the previous mapping outside the queue lock when rotations stop.
+/// Resource creation and mapping are measured separately on misses only.
+#[derive(Default)]
+pub(crate) struct UploadTiming {
+    pub(crate) place_us: u64,
+    pub(crate) map_us: u64,
+    pub(crate) committed: bool,
+    pub(crate) lookup_us: u64,
+    pub(crate) grow_us: Option<u64>,
+    pub(crate) resource_us: Option<u64>,
+    pub(crate) commit_us: u64,
+}
+
+/// Same clock and local token as the submit gap. Keep the phases of
+/// one actual request together, even across a reporting boundary.
+struct SlowUpload {
+    start: u64,
+    end: u64,
+    worker: u16,
+    role: &'static str,
+    bytes: u64,
+    timing: UploadTiming,
+}
+
+fn staging_pressure() -> bool {
+    crate::cardmem::last_figures().is_some_and(|f| f.used >= f.target())
+}
+
+/// Sweep idle mappings without running a driver release under QUEUE.
 pub(crate) fn trim_uploads() {
+    let pressure = staging_pressure();
+    let now = crate::host::now_ms();
     let spare = {
         let Ok(mut guard) = QUEUE.try_lock() else { return };
-        guard.as_mut().and_then(|q| q.arenas.trim())
+        guard.as_mut().map(|q| q.arenas.sweep(now, pressure))
     };
     drop(spare);
 }
@@ -1125,17 +1185,31 @@ pub(crate) fn upload_line() {
     if !crate::cardzones::times() {
         return;
     }
-    let (c, retained) = {
+    let (c, retained, parked) = {
         let Ok(mut guard) = QUEUE.try_lock() else { return };
         let Some(q) = guard.as_mut() else { return };
-        (std::mem::take(&mut q.arenas.counts), q.arenas.retained())
+        (std::mem::take(&mut q.arenas.counts), q.arenas.retained(), q.arenas.parked())
     };
-    let [early, misses, limited, pending] = early::report();
+    let [early, misses, pressure, capacity, pending, bytes, unknown, extra, retried] = early::report();
+    let [final_hits, final_misses, final_limited] = early::final_report();
+    let budget = pressure + unknown;
+    let limited = budget + capacity;
     let (extended, gaps) = crate::descriptor::history::report();
     tracing::info!(target: "larp_gpu::host",
-        "texture staging: installed {} reused {} raced {} trimmed {} dedicated {} pooled {} MiB create {} us longest {} us; mip preparation used {early} missed {misses} limited {limited} pending {pending}; descriptor ranges extended {extended} gaps {gaps}",
+        "texture staging: installed {} reused {} raced {} trimmed {} dedicated {} pooled {} MiB create {} us longest {} us; mip preparation used {early} missed {misses} limited {limited} pending {pending}; descriptor ranges extended {extended} gaps {gaps}; arena gate joined {} saved {} bypass {} max wait {} us; creators backup {} rescue {} rescue bytes {} tail {} budget {budget} capacity {capacity}; early slots bytes {bytes} pressure {pressure} unavailable {unknown} priority {extra} retried {retried}; spare hits {} bytes {} parked {} expired {} retained {parked}; shared {}; own {}; rescue {}; pressure final hits {final_hits} missed {final_misses} limited {final_limited}",
         c.installed, c.reused, c.raced, c.trimmed, c.dedicated, retained * (ARENA >> 20), c.create_us, c.longest_us,
+        c.joined, c.saved, c.bypass, c.wait_us, c.backup, c.rescue, c.rescue_bytes, c.tail,
+        c.hits, c.hit_bytes, c.parked, c.expired, c.shared, c.own, c.fallback,
     );
+    if let Some(s) = c.slowest {
+        let t = s.timing;
+        tracing::info!(target: "larp_gpu::host",
+            "texture staging peak: start_us={} end_us={} worker={} role={} bytes={} lookup_us={} grow={} grow_us={} placed={} resource_us={} committed={} commit_us={} map_us={} place_us={}",
+            s.start, s.end, s.worker, s.role, s.bytes, t.lookup_us, u8::from(t.grow_us.is_some()),
+            t.grow_us.unwrap_or(0), u8::from(t.resource_us.is_some()), t.resource_us.unwrap_or(0),
+            u8::from(t.committed), t.commit_us, t.map_us, t.place_us,
+        );
+    }
 }
 
 #[derive(Default)]
@@ -1180,7 +1254,7 @@ pub(crate) type Cut = (UploadBuffer, u64, *mut u8);
 
 /// The upload memory `want` asks for. Called with no lock held: a creation
 /// is a driver call.
-fn make_upload(want: Want) -> Option<Made> {
+fn make_upload(want: Want, rescue: bool, timing: &mut UploadTiming) -> Option<Made> {
     let host = crate::host::host()?;
     let len = match want {
         Want::Own(len) => len,
@@ -1188,7 +1262,7 @@ fn make_upload(want: Want) -> Option<Made> {
     };
     // Both the placed and committed paths use max(size, 1) as Width.
     let bytes = usize::try_from(len.max(1)).ok()?;
-    let (resource, data) = host.upload_buffer(crate::hostmem::Pool::Upload, len)?;
+    let (resource, data) = host.upload_texture_buffer(len, rescue, timing)?;
     let buffer = Arc::new(UploadPage { resource, bytes });
     Some(match want {
         Want::Own(_) => Made::Own(buffer, data),
@@ -1224,34 +1298,56 @@ impl Queue {
         self.epoch = self.epoch.wrapping_add(1);
     }
 
-    /// `len` bytes of upload memory on [`PLACEMENT`], cut from the arena, or
+    /// `len` bytes, already rounded to [`PLACEMENT`], cut from the arena, or
     /// what must be made first. `made`, memory made for an earlier `Want` of
     /// the same `len`: a buffer of its own is taken; an arena replaces the
     /// current one only if that still lacks room. What is not used any more
     /// (the made arena, or the one it replaced) is handed back, to be let go
     /// after the lock.
     fn cut(&mut self, len: u64, made: Option<Made>) -> Result<(Cut, Option<Made>), Want> {
-        if len > OWN_UPLOAD {
-            return match made {
-                Some(Made::Own(buffer, data)) => {
-                    self.arenas.counts.dedicated += 1;
-                    Ok(((buffer, 0, data), None))
-                }
-                _ => Err(Want::Own(len)),
-            };
+        // A saturated worker can also bring a small dedicated buffer.
+        // Offset zero meets PLACEMENT. No other writer shares its mapping.
+        if let Some(Made::Own(buffer, data)) = made {
+            self.arenas.counts.dedicated += 1;
+            return Ok(((buffer, 0, data), None));
         }
-        let len = len.next_multiple_of(PLACEMENT);
+        if len > OWN_UPLOAD {
+            return Err(Want::Own(len));
+        }
+        debug_assert_eq!(len % PLACEMENT, 0);
         let fresh = match made {
             Some(Made::Arena(a)) => Some(a),
             _ => None,
         };
         let (a, spare) = self.arenas.reserve(len, fresh).ok_or(Want::Arena)?;
-        let at = a.used - len;
-        // SAFETY: reserve selected a disjoint aligned cut inside ARENA.
-        // The returned Arc prevents rewind while the writer holds the cut.
-        let data = unsafe { a.data.add(at as usize) };
-        Ok(((a.buffer.clone(), at, data), spare.map(Made::Arena)))
+        Ok((arena_cut(a, len), spare.map(Made::Arena)))
     }
+}
+
+fn arena_cut(a: &Arena, len: u64) -> Cut {
+    let at = a.used - len;
+    // SAFETY: reserve and rescue each select a disjoint aligned cut
+    // inside ARENA. The Arc prevents rewind while the cut is alive.
+    let data = unsafe { a.data.add(at as usize) };
+    (a.buffer.clone(), at, data)
+}
+
+static CREATING: upload_pool::Creation = upload_pool::Creation::new();
+
+/// GetCopyableFootprints may omit the final row's trailing padding.
+/// detile_into borrows complete pitched rows. Round the last footprint
+/// just as we do between pieces, including dedicated and rescue buffers.
+fn upload_width(len: u64) -> Option<u64> {
+    len.checked_next_multiple_of(PLACEMENT)
+}
+
+#[test]
+fn dedicated_cuts_cover_the_entire_last_row_without_wrapping() {
+    assert_eq!(upload_width(4), Some(512));
+    assert_eq!(upload_width(65536 - 252), Some(65536));
+    assert_eq!(upload_width(OWN_UPLOAD + 4), Some(OWN_UPLOAD + 512));
+    assert_eq!(upload_width(OWN_UPLOAD), Some(OWN_UPLOAD));
+    assert_eq!(upload_width(u64::MAX), None);
 }
 
 /// `len` bytes of upload memory cut under `QUEUE`, and `then` run on the
@@ -1259,14 +1355,15 @@ impl Queue {
 /// lock whether to cut at all (`None` if not).
 ///
 /// `QUEUE` protects the queue only: memory to be made (a new arena, or a
-/// buffer of its own over [`OWN_UPLOAD`]) is made with the lock let go
+/// dedicated buffer) is made with the lock let go
 /// ([`make_upload`]), so that the drains are not held up by a creation;
 /// then the lock is taken again, `may` decided again, and the cut made
 /// with the new memory, which replaces the arena only if it still lacks
 /// room (another cut may have made one meanwhile; the spare is let go after
 /// the lock).
-fn upload_then<R>(len: u64, may: impl Fn(&Queue) -> bool, then: impl FnOnce(&mut Queue, Cut) -> R) -> Option<R> {
-    let want = {
+fn upload_then<R>(len: u64, can_wait: bool, may: impl Fn(&Queue) -> bool, then: impl FnOnce(&mut Queue, Cut) -> R) -> Option<R> {
+    let len = upload_width(len)?;
+    let mut want = {
         let mut g = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
         let q = g.get_or_insert_with(Queue::default);
         if !may(q) {
@@ -1277,21 +1374,88 @@ fn upload_then<R>(len: u64, may: impl Fn(&Queue) -> bool, then: impl FnOnce(&mut
             Err(want) => want,
         }
     };
-    let start = crate::cardzones::times().then(std::time::Instant::now);
-    let made = make_upload(want)?;
-    let us = start.map_or(0, |at| at.elapsed().as_micros() as u64);
+    // Run 533 saw several spare arenas in one reporting interval. Only
+    // misses for a shared arena compete. Repeat both the admission check
+    // and the cut after the gap, before asking the driver for another one.
+    let shared = matches!(want, Want::Arena);
+    let before_claim = (shared && crate::cardzones::times()).then(std::time::Instant::now);
+    let claim = shared.then(|| CREATING.claim(can_wait));
+    let rescue = claim.as_ref().is_some_and(upload_pool::Claim::bounded);
+    if let Some(c) = &claim {
+        let wait = before_claim.map_or(0, |at| at.elapsed().as_micros() as u64);
+        let mut g = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+        let q = g.get_or_insert_with(Queue::default);
+        q.arenas.counts.wait_us = q.arenas.counts.wait_us.max(wait);
+        q.arenas.counts.joined += u64::from(c.joined);
+        if !may(q) {
+            return None;
+        }
+        if let Ok((cut, _)) = q.cut(len, None) {
+            q.arenas.counts.saved += 1;
+            return Some(then(q, cut));
+        }
+        q.arenas.counts.bypass += u64::from(c.bypass);
+        q.arenas.counts.backup += u64::from(c.backup);
+        // Five stalls across runs 540–554 paired backup admission
+        // with 219–328 ms shared creates. An urgent caller or a backup
+        // can use parked space without waiting on the primary or racing
+        // it into another 128 MiB heap. No enlargement on a spare miss.
+        if rescue {
+            if let Some(page) = q.arenas.rescue(len, crate::host::now_ms()) {
+                let cut = arena_cut(page, len);
+                return Some(then(q, cut));
+            }
+            // Up to OWN_UPLOAD, including the padded last row. Keep
+            // both admission checks and the normal fence retirement.
+            q.arenas.counts.rescue += 1;
+            q.arenas.counts.rescue_bytes += len;
+            want = Want::Own(len);
+        }
+    }
+    let mut timing = UploadTiming::default();
+    let start = crate::cardzones::times().then(crate::submitzones::slow::now);
+    let made = make_upload(want, rescue, &mut timing);
+    let end = start.map_or(0, |_| crate::submitzones::slow::now());
+    let us = end.saturating_sub(start.unwrap_or(0));
+    let may_park = shared && !rescue && !staging_pressure();
     let mut g = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
     let q = g.get_or_insert_with(Queue::default);
     q.arenas.counts.create_us = q.arenas.counts.create_us.saturating_add(us);
-    q.arenas.counts.longest_us = q.arenas.counts.longest_us.max(us);
+    let c = &mut q.arenas.counts;
+    let class = if rescue { &mut c.fallback } else if shared { &mut c.shared } else { &mut c.own };
+    class.record(us, &timing);
+    if us > c.longest_us {
+        c.longest_us = us;
+        if us >= 4_000 {
+            let role = match &claim {
+                None => "own",
+                Some(x) if x.bypass => "urgent",
+                Some(x) if x.rescue => "rescue",
+                Some(_) if rescue => "backup",
+                Some(_) => "primary",
+            };
+            c.slowest = Some(SlowUpload {
+                start: end - us, end, worker: crate::submitzones::slow::worker(), role,
+                bytes: if shared && !rescue { ARENA } else { len }, timing,
+            });
+        }
+    }
     if !may(q) {
         drop(g);
+        drop(claim);
         drop(made);
         return None;
     }
-    let (cut, spare) = q.cut(len, Some(made)).ok()?;
+    // Even on failure, a racing nonblocking caller may have installed
+    // usable memory. The claim releases on every exit, including unwind.
+    let (cut, spare) = q.cut(len, made).ok()?;
+    let spare = match spare {
+        Some(Made::Arena(page)) if may_park => q.arenas.park(page, crate::host::now_ms()).map(Made::Arena),
+        spare => spare,
+    };
     let r = then(q, cut);
     drop(g);
+    drop(claim);
     drop(spare);
     Some(r)
 }
@@ -2822,7 +2986,152 @@ pub(crate) fn slots_showing_batch(addresses: &[u64]) -> Vec<u64> {
 /// `len` bytes of the upload memory the registry's copies are cut from: the
 /// buffer, the offset in it, where the CPU writes them (`crate::mips`).
 pub(crate) fn upload_memory(len: u64) -> Option<Cut> {
-    upload_then(len, |_| true, |_, cut| cut)
+    // Storage workers detile outside the mip registry and drain locks.
+    upload_then(len, true, |_| true, |_, cut| cut)
+}
+
+/// A loaded texture is handed out synchronously. Reuse available space but
+/// never wait for another thread to publish an arena on this path.
+pub(crate) fn upload_memory_sync(len: u64) -> Option<Cut> {
+    upload_then(len, false, |_| true, |_, cut| cut)
+}
+
+/// Exercise the actual timeout path on the isolated adapter test. Both
+/// shared mappings must be full and pinned when this is called.
+#[cfg(test)]
+pub(crate) fn saturated_upload_for_test(bytes: &[u8]) -> UploadBuffer {
+    let _first = CREATING.claim(true);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let second = CREATING.claim(true);
+            assert!(second.backup);
+            scope.spawn(|| {
+                let (page, offset, ptr) = upload_memory(bytes.len() as u64).expect("saturated upload");
+                assert_eq!((page.bytes, offset), (bytes.len().next_multiple_of(PLACEMENT as usize), 0));
+                // SAFETY: this thread owns the entire dedicated mapping.
+                // The caller retains the returned page through the fence.
+                unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len()) };
+                page
+            }).join().unwrap()
+        }).join().unwrap()
+    })
+}
+
+/// Keep the two ordinary mappings pinned while forcing the worker timeout.
+/// Check both the 32 MiB of shared cuts and the first dedicated overflow.
+#[cfg(test)]
+#[test]
+#[ignore = "native D3D12 readback and an isolated texture queue"]
+fn saturated_workers_share_one_trimmed_page_then_fall_back() {
+    check_parked_readback(true);
+}
+
+/// A single blocked creator is enough. Include a synchronous bypass
+/// on the same parked page and a backup that needs a dedicated cut.
+#[cfg(test)]
+#[test]
+#[ignore = "native D3D12 readback and an isolated texture queue"]
+fn backup_worker_uses_parked_space_then_only_the_padded_cut() {
+    check_parked_readback(false);
+}
+
+#[cfg(test)]
+fn check_parked_readback(saturated: bool) {
+    let Some(host) = crate::host::host() else {
+        eprintln!("No native D3D12 device. Skipping the spare-page readback.");
+        return;
+    };
+    let full = || {
+        let page = upload_memory(OWN_UPLOAD).unwrap().0;
+        for i in 1..4 {
+            let (piece, offset, _) = upload_memory(OWN_UPLOAD).unwrap();
+            assert!(Arc::ptr_eq(&piece, &page));
+            assert_eq!(offset, i * OWN_UPLOAD);
+        }
+        page
+    };
+    let first = full();
+    let hot = full();
+    drop(first);
+    trim_uploads();
+    trim_uploads();
+    assert_eq!(with_queue(|q| q.arenas.parked()), 1);
+    let next = full();
+    const EXTRA: u64 = 64 << 10;
+    let primary = CREATING.claim(true);
+    let cuts = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let _backup = saturated.then(|| {
+                let b = CREATING.claim(true);
+                assert!(b.backup && b.bounded());
+                b
+            });
+            scope.spawn(|| {
+                let mut cuts = Vec::new();
+                for i in 0..5u64 {
+                    let len = if i == 4 { EXTRA } else { OWN_UPLOAD };
+                    let (page, at, ptr) = if !saturated && i == 3 {
+                        upload_memory_sync(len - 252)
+                    } else {
+                        upload_memory(len - 252)
+                    }.unwrap();
+                    assert_eq!(page.bytes as u64, if i == 4 { EXTRA } else { ARENA });
+                    assert_eq!(at, i * OWN_UPLOAD % ARENA);
+                    // SAFETY: the disjoint cut includes final row padding.
+                    unsafe { std::ptr::write_bytes(ptr, i as u8 + 17, len as usize) };
+                    cuts.push((page, at, len));
+                }
+                cuts
+            }).join().unwrap()
+        }).join().unwrap()
+    });
+    drop(primary);
+    assert!(cuts[..4].iter().all(|(page, _, _)| Arc::ptr_eq(page, &cuts[0].0)));
+    assert!(!Arc::ptr_eq(&cuts[0].0, &hot) && !Arc::ptr_eq(&cuts[0].0, &next));
+    let read = host.read_back_buffer(crate::hostmem::Pool::ReadBack, ARENA + EXTRA).unwrap();
+    // SAFETY: isolated command objects and valid, non-overlapping regions.
+    // The source mappings, readback and allocator live through the fence.
+    let (_allocator, list, fence) = unsafe {
+        let allocator: ID3D12CommandAllocator = host.device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT).unwrap();
+        let list: ID3D12GraphicsCommandList = host.device
+            .CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &allocator, None).unwrap();
+        for (i, (page, at, len)) in cuts.iter().enumerate() {
+            list.CopyBufferRegion(&read, i as u64 * OWN_UPLOAD, &page.resource, *at, *len);
+        }
+        list.Close().unwrap();
+        let fence: ID3D12Fence = host.device.CreateFence(0, D3D12_FENCE_FLAG_NONE).unwrap();
+        (allocator, list, fence)
+    };
+    host.run_own(&list, &fence, 1).unwrap();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        // SAFETY: the fence is owned by this test.
+        let done = unsafe { fence.GetCompletedValue() };
+        assert_ne!(done, u64::MAX, "device lost");
+        if done >= 1 {
+            break;
+        }
+        assert!(std::time::Instant::now() < until, "spare-page copy timed out");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    // SAFETY: the fence has landed, and the readback stores all five cuts.
+    let mismatch = unsafe {
+        let mut ptr = std::ptr::null_mut();
+        read.Map(0, None, Some(&mut ptr)).unwrap();
+        let bytes = std::slice::from_raw_parts(ptr.cast::<u8>(), (ARENA + EXTRA) as usize);
+        let bad = bytes.iter().enumerate().position(|(i, &byte)| byte != (i / OWN_UPLOAD as usize) as u8 + 17);
+        read.Unmap(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }));
+        bad
+    };
+    assert_eq!(mismatch, None);
+    with_queue(|q| {
+        let c = &q.arenas.counts;
+        assert_eq!((c.hits, c.hit_bytes, c.rescue, c.rescue_bytes), (4, ARENA, 1, EXTRA));
+        assert_eq!((c.backup, c.bypass), if saturated { (0, 0) } else { (4, 1) });
+        assert_eq!((c.installed, c.dedicated), (3, 1));
+    });
+    upload_line();
+    eprintln!("{} bytes verified across four parked cuts and a dedicated overflow", ARENA + EXTRA);
 }
 
 /// The memory `[start, start + len)` holds no texture any more: the entries
@@ -3522,7 +3831,7 @@ fn feed_made(
         for (resource, kind, host, layout, f, _) in jobs {
             // A host copy fed already that misses an event keeps the last
             // one's contents: counted apart.
-            let Some((buffer, offset, data)) = upload_then(f.total, |_| true, |_, cut| cut) else {
+            let Some((buffer, offset, data)) = upload_then(f.total, false, |_| true, |_, cut| cut) else {
                 add(if host.fed() { EVENT_LOST } else { counts.left + kind }, 1);
                 continue;
             };

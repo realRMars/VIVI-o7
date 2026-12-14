@@ -123,13 +123,14 @@ use crate::dxbc::{Container, FourCC};
 use crate::native::{HwStage, NativeProgram, RootType};
 use crate::{ShaderError, io, ir, resource, structure};
 
+pub use lower::{native_fp16_enabled, set_host_native_fp16};
 pub use sampler::StaticSampler;
-pub use lower::{host_float_bits, host_nvidia, host_uses_wave32, set_host_max_wave, set_host_nvidia};
+pub use lower::{direct_constants_enabled, host_float_bits, host_nvidia, host_uses_wave32, set_host_max_wave, set_host_nvidia};
 pub use rect::rect_list_gs;
 pub use mesh_capacity::SLOT_MESH_FITS;
 pub use shader::{
     BYTES_IN_HEAP, CONSTANTS_IN_HEAP, CONSTANTS_REACH, MEMORY_FAULTS, MEMORY_PAGES, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_FAULTS, SLOT_MEMORY, SHIFT_STRUCTURE, SLOT_SHIFTS, SLOT_STRIDES,
-    SLOT_STRIDES_COUNT, SLOT_TABLES, USER_DATA_SPACE, USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK, USER_ZERO,
+    SLOT_STRIDES_COUNT, SLOT_TABLES, SLOT_DIRECT_BASE, MAX_DIRECT_SLOTS, is_direct_constant_slot, DirectPlan, DirectSource, direct_plan, USER_DATA_SPACE, USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK, USER_ZERO,
     USER_VIEW_ADDRESS, USER_VIEW_BIAS, VIEW_INTEGER, VIEW_SIGNED, VIEW_STRIDE_BITS, heap_view_slot, set_view_heap_limit, set_view_title_limit, view_heap_limit, view_title_limit,
 };
 pub use shader::{LOOP_REPORT_ENTRIES, loop_report_read, loop_report_slot};
@@ -295,6 +296,25 @@ pub struct HostShader {
     /// lie in place of a view ([`BYTES_IN_HEAP`]): the program makes only
     /// raw handles of it, which take the dword either way, or none.
     pub slot_views: Vec<(u8, u32)>,
+    /// The tables' constant views the program reads through a root SRV of
+    /// their own ([`SLOT_DIRECT_BASE`]), not through the lists.
+    pub direct_constants: Vec<DirectConstant>,
+}
+
+/// A table's constant view the shader reads only at offsets fixed in its
+/// code, from one fixed place in its table: as root SRV `t<root_slot>` in
+/// [`ROOT_CBV_SPACE`] (no bounds), which the host binds at the view's
+/// constants with at least `end` bytes readable there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DirectConstant {
+    /// [`SLOT_DIRECT_BASE`] + k.
+    pub root_slot: u8,
+    /// The table's root parameter.
+    pub table_param: u8,
+    /// The view's entry in the table (its byte offset over 32).
+    pub entry: u32,
+    /// The end of the bytes the shader reads (1..=65536).
+    pub end: u32,
 }
 
 /// The entry of [`HostShader::slot_views`] that stands for every entry of
@@ -355,12 +375,41 @@ pub fn translate_mesh_capacity(container: &[u8]) -> Result<(HostShader, HostShad
     Ok((probe, small))
 }
 
+/// A normal 128-slot mesh shader using its group's actual allocation. No
+/// classification dispatch, no CPU read of indirect arguments. Failure
+/// leaves the caller's original translation intact.
+pub fn translate_mesh_counted(container: &[u8]) -> Result<HostShader, ShaderError> {
+    mesh_capacity::with_mode(mesh_capacity::Mode::Counted, || translate(container))
+}
+
 /// [`translate`] of a pixel program's container, as the variant that takes the
 /// quad sample mask: the program begins by killing every pixel whose bit of the
 /// [`USER_QUAD_MASK`] dword is clear, and is depth-tested after it runs
 /// (`lower::with_quad_mask`). Programs of other stages translate as by [`translate`].
 pub fn translate_quad_masked(container: &[u8]) -> Result<HostShader, ShaderError> {
     lower::with_quad_mask(|| translate(container))
+}
+
+/// [`translate`] with every table's constant view read through the lists
+/// ([`SLOT_TABLES`]), none through a root SRV of its own: no
+/// [`HostShader::direct_constants`]. The interface a replacement written for
+/// the translation's (`larp-gpu`'s `shader_replace`) reads its views by.
+pub fn translate_with_lists(container: &[u8]) -> Result<HostShader, ShaderError> {
+    with_lists(|| translate(container))
+}
+
+/// Runs `f` with every translation it makes on this thread reading every
+/// table's constant view through the lists ([`translate_with_lists`]).
+pub fn with_lists<R>(f: impl FnOnce() -> R) -> R {
+    lower::with_lists(f)
+}
+
+/// Runs `f` with every translation it makes on this thread keeping a graphics program's
+/// root SRVs of table constant views ([`HostShader::direct_constants`]) to the 30 root
+/// signature dwords two stages can always share; without it a program takes up to 48,
+/// and a pipeline whose stages together pass 64 has them translated so.
+pub fn with_shared_root<R>(f: impl FnOnce() -> R) -> R {
+    lower::with_shared_root(f)
 }
 
 /// The pixel stage of the quad mask variant of a pipeline that has none (depth or
@@ -403,6 +452,7 @@ pub fn quad_mask_ps(first: &[u8]) -> Result<HostShader, ShaderError> {
         half_accesses: 0,
         constant_reads: Vec::new(),
         slot_views: Vec::new(),
+        direct_constants: Vec::new(),
         lds_meetings: [0; 2],
     })
 }
@@ -464,6 +514,14 @@ thread_local! {
 /// with the error of the attempt that had them go on; taken once.
 pub fn live_quads_fell_back() -> Option<ShaderError> {
     FELL_BACK.take()
+}
+
+/// Of the last emission on this thread ([`emit`]), the table constant views read only at
+/// fixed offsets it found; and of them those read otherwise after all, those past the
+/// root SRV slots a shader may take ([`MAX_DIRECT_SLOTS`]), and those given up for the
+/// root signature's dwords. The rest are [`HostShader::direct_constants`].
+pub fn direct_lowered() -> [u32; 4] {
+    lower::take_direct_stats()
 }
 
 /// The kills of the last emission on this thread ([`emit`]) whose branch a lane takes by its
@@ -1091,6 +1149,7 @@ fn emit_program(
         lds_meetings: l.lds_meetings,
         constant_reads: l.constant_reads,
         slot_views: l.slot_views,
+        direct_constants: l.direct_constants,
     };
     Ok((shader, wave_size))
 }

@@ -18,7 +18,7 @@ pub const PARTS: [(Part, &str); 1] = [(Part::SmallDetail, "panel_small_detail")]
 const UNREAD: u32 = u32::MAX;
 /// The hidden parts, a bit each ([`UNREAD`] until the start was read).
 static HIDDEN: AtomicU32 = AtomicU32::new(UNREAD);
-/// The corner: bit 0 the right side, bit 1 the bottom (`u8::MAX` unread).
+/// Ordinary corners use bits 0 (right) and 1 (bottom). 4/5 select VIVI placement (`u8::MAX` unread).
 static CORNER: AtomicU8 = AtomicU8::new(u8::MAX);
 /// The shade's strength in percent (`u8::MAX` unread).
 static OPACITY: AtomicU8 = AtomicU8::new(u8::MAX);
@@ -42,15 +42,25 @@ pub const COLOURS: [(&str, [[f32; 3]; 4]); 10] = [
 
 /// The background's colour at its corners.
 pub fn background() -> [[f32; 3]; 4] {
-    let mut i = COLOUR.load(Ordering::Relaxed);
-    if i == u8::MAX {
+    let i = initial(&COLOUR, || {
         let wanted = var("panel_color").unwrap_or_default();
-        i = COLOURS.iter().position(|c| c.0 == wanted.trim()).unwrap_or(0) as u8;
-        COLOUR.store(i, Ordering::Relaxed);
-    }
+        COLOURS.iter().position(|c| c.0 == wanted.trim()).unwrap_or(0) as u8
+    });
     COLOURS[usize::from(i).min(COLOURS.len() - 1)].1
 }
 
+/// A live edit made while the painter reads its start value wins.
+fn initial(at: &AtomicU8, start: impl FnOnce() -> u8) -> u8 {
+    let current = at.load(Ordering::Relaxed);
+    if current != u8::MAX {
+        return current;
+    }
+    let value = start();
+    match at.compare_exchange(u8::MAX, value, Ordering::Relaxed, Ordering::Relaxed) {
+        Ok(_) => value,
+        Err(edited) => edited,
+    }
+}
 
 fn var(key: &str) -> Option<String> {
     std::env::var(format!("LARP_{}", key.to_ascii_uppercase())).ok().filter(|v| !v.trim().is_empty())
@@ -61,6 +71,8 @@ fn corner_of(value: &str) -> u8 {
         "top-right" | "right" => 1,
         "bottom-left" => 2,
         "bottom-right" => 3,
+        "custom" => 4,
+        "status" => 5,
         _ => 0,
     }
 }
@@ -91,41 +103,22 @@ pub fn shows(part: Part) -> bool {
     hidden() & 1 << part as u32 == 0
 }
 
-/// The corner: whether it is on the right, and whether at the bottom.
-pub fn sides() -> (bool, bool) {
-    let mut c = CORNER.load(Ordering::Relaxed);
-    if c == u8::MAX {
-        c = corner_of(&var("panel_corner").unwrap_or_default());
-        CORNER.store(c, Ordering::Relaxed);
-    }
-    (c & 1 != 0, c & 2 != 0)
-}
-
 /// The shade's strength behind the panels, 0 to 1.
 pub fn opacity() -> f32 {
-    let mut p = OPACITY.load(Ordering::Relaxed);
-    if p == u8::MAX {
-        p = var("panel_opacity").map_or(50, |v| opacity_of(&v));
-        OPACITY.store(p, Ordering::Relaxed);
-    }
+    let p = initial(&OPACITY, || var("panel_opacity").map_or(50, |v| opacity_of(&v)));
     f32::from(p) / 100.0
 }
 
 /// The panels' size and their letters' size, in percent (`u8::MAX` unread).
 static SCALE: AtomicU8 = AtomicU8::new(u8::MAX);
 
-fn percent(at: &AtomicU8, key: &str) -> f32 {
-    let mut p = at.load(Ordering::Relaxed);
-    if p == u8::MAX {
-        p = var(key).and_then(|v| v.trim().parse::<u32>().ok()).map_or(100, |v| v.clamp(50, 200) as u8);
-        at.store(p, Ordering::Relaxed);
-    }
-    f32::from(p) / 100.0
+fn scale_of(value: &str) -> u8 {
+    value.trim().parse::<u32>().map_or(100, |v| v.clamp(50, 200) as u8)
 }
 
 /// How much larger (or smaller) the panels are drawn than their own size.
 pub fn scale() -> f32 {
-    percent(&SCALE, "panel_scale")
+    f32::from(initial(&SCALE, || scale_of(&var("panel_scale").unwrap_or_default()))) / 100.0
 }
 
 /// Sets an option of the panels by its key in the menu's file, at once.
@@ -134,13 +127,22 @@ pub fn set(key: &str, value: &str) -> bool {
     match key {
         "panel_corner" => CORNER.store(corner_of(value), Ordering::Relaxed),
         "panel_opacity" => OPACITY.store(opacity_of(value), Ordering::Relaxed),
-        "panel_scale" => SCALE.store(value.trim().parse::<u32>().map_or(100, |v| v.clamp(50, 200)) as u8, Ordering::Relaxed),
+        "panel_scale" => {
+            let scale = scale_of(value);
+            if SCALE.swap(scale, Ordering::Relaxed) != scale {
+                super::SLOTS[super::Place::Corner as usize].resize_text();
+            }
+        }
         "panel_color" => COLOUR.store(COLOURS.iter().position(|c| c.0 == value.trim()).unwrap_or(0) as u8, Ordering::Relaxed),
         _ => {
             let Some(&(part, _)) = PARTS.iter().find(|(_, k)| *k == key) else { return false };
             let bit = 1 << part as u32;
-            let now = hidden();
-            let _ = HIDDEN.compare_exchange(now, if off(value) { now | bit } else { now & !bit }, Ordering::AcqRel, Ordering::Acquire);
+            hidden();
+            if off(value) {
+                HIDDEN.fetch_or(bit, Ordering::AcqRel);
+            } else {
+                HIDDEN.fetch_and(!bit, Ordering::AcqRel);
+            }
         }
     }
     true
@@ -149,7 +151,29 @@ pub fn set(key: &str, value: &str) -> bool {
 /// Keep the small rate display below the upper-right status area.
 /// Use presentation pixels so changing the internal render scale has no effect.
 pub(crate) fn place((w, h): (u32, u32), (width, height): (u32, u32), margin: u32) -> (u32, u32) {
-    position((w, h), (width, height), margin, sides(), super::perf::size() == super::perf::Size::Small)
+    let anchor = initial(&CORNER, || corner_of(&var("panel_corner").unwrap_or_default()));
+    match anchor {
+        4 => {
+            // Read once. Use the remaining travel, so the full panel stays on
+            // screen when its contents or the presentation size change.
+            static XY: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
+            let (x, y) = *XY.get_or_init(|| {
+                (coordinate(var("panel_x"), 990), coordinate(var("panel_y"), 215))
+            });
+            (offset(width, w, x), offset(height, h, y))
+        }
+        5 => position((w, h), (width, height), margin, (true, false), true),
+        _ => position((w, h), (width, height), margin, (anchor & 1 != 0, anchor & 2 != 0),
+                      super::perf::size() == super::perf::Size::Small),
+    }
+}
+
+fn coordinate(s: Option<String>, fallback: u32) -> u32 {
+    s.and_then(|v| v.trim().parse::<u32>().ok()).filter(|&v| v <= 1000).unwrap_or(fallback)
+}
+
+fn offset(output: u32, panel: u32, thousandths: u32) -> u32 {
+    ((u64::from(output.saturating_sub(panel)) * u64::from(thousandths.min(1000)) + 500) / 1000) as u32
 }
 
 fn position(
@@ -173,7 +197,37 @@ fn position(
 
 #[cfg(test)]
 mod placement_tests {
-    use super::position;
+    use super::{AtomicU8, Ordering, initial, position, scale_of};
+
+    #[test]
+    fn custom_travel_matches_launcher_and_survives_resize() {
+        use super::{coordinate, corner_of, offset};
+        assert_eq!((corner_of("custom"), corner_of("status")), (4, 5));
+        for invalid in [None, Some("1.0"), Some("-1"), Some("1001"), Some("NaN")] {
+            assert_eq!(coordinate(invalid.map(str::to_owned), 215), 215);
+        }
+        assert_eq!(coordinate(Some(" 0 ".into()), 215), 0);
+        assert_eq!(offset(1920, 255, 990), 1648);
+        assert_eq!(offset(1080, 64, 213), 216);
+        for (output, panel) in [(1920_u32, 255), (3440, 139), (1080, 640), (320, 384), (0, 1), (u32::MAX, 0)] {
+            let travel = output.saturating_sub(panel);
+            assert_eq!(offset(output, panel, 0), 0);
+            assert_eq!(offset(output, panel, 500), travel.div_ceil(2));
+            assert_eq!(offset(output, panel, 1000), travel);
+            assert_eq!(offset(output, panel, u32::MAX), travel);
+        }
+    }
+
+    #[test]
+    fn live_size_wins_during_the_first_paint() {
+        let scale = AtomicU8::new(u8::MAX);
+        assert_eq!(initial(&scale, || {
+            scale.store(scale_of("130"), Ordering::Relaxed);
+            scale_of("100")
+        }), 130);
+        assert_eq!(initial(&scale, || panic!("already chosen")), 130);
+        assert_eq!([scale_of("1"), scale_of(""), scale_of("500")], [50, 100, 200]);
+    }
 
     #[test]
     fn mini_reserves_the_upper_right_fifth_in_output_pixels() {

@@ -987,7 +987,7 @@ pub fn landed(into: Destination, ok: bool) {
     // The buffer, once all its bytes have landed, with what its change
     // needs for the detiling (or, a read for the check, the found texture).
     enum Work {
-        Change { id: u64, shape: Arc<Shape>, hosted: Arc<Hosted>, new: (u32, u32), cpu: bool, image: Image, origin: (Kind, bool) },
+        Change { id: u64, shape: Arc<Shape>, hosted: Arc<Hosted>, new: (u32, u32), cpu: bool, image: Image, origin: (Kind, bool), ready: bool },
         Check(Box<Check>, Image),
     }
     type Image = Option<(Option<larp_formats::texture::Layout>, u32)>;
@@ -1047,10 +1047,13 @@ pub fn landed(into: Destination, ok: bool) {
         let id = b.change?;
         let cpu = r.range.cpu_read;
         let origin = (r.range.kind, r.range.shifted);
+        // A hint only, taken under the existing lock. Never move a
+        // completion or a copy ahead of the handle's older changes.
+        let ready = r.changes.front().is_some_and(|c| c.id == id && c.issued && c.open == 1);
         let c = r.changes.iter_mut().find(|c| c.id == id)?;
         if let (Some(shape), Some(hosted), false) = (c.shape.clone(), c.hosted.clone(), b.failed) {
             let image = (r.range.shifted && c.first > 0).then(|| (shifted_layout(&r.key, c.first), c.first));
-            return Some((b, Work::Change { id, shape, hosted, new: c.new, cpu, image, origin }));
+            return Some((b, Work::Change { id, shape, hosted, new: c.new, cpu, image, origin, ready }));
         }
         // (Nothing to detile: the change goes on without it.)
         c.open -= 1;
@@ -1074,18 +1077,18 @@ pub fn landed(into: Destination, ok: bool) {
     };
     // SAFETY: every byte of it has landed.
     let bytes = unsafe { b.memory.bytes() };
-    let (id, d, shape, new, origin) = match work {
+    let (id, d, shape, new, origin, ready) = match work {
         Work::Check(check, image) => {
             let image = shifted_image(image);
-            let d = detile(&check.shape, &check.hosted, check.new, b.offset, bytes, false, image.as_ref(), DETILED_BYTES, true);
+            let d = detile(&check.shape, &check.hosted, check.new, b.offset, bytes, false, image.as_ref(), DetileSource::Worker, true);
             // (Its upload is not queued: the found texture stays as it is.)
             compare(&check, handle, &d.hashes);
             return;
         }
-        Work::Change { id, shape, hosted, new, cpu, image, origin } => {
+        Work::Change { id, shape, hosted, new, cpu, image, origin, ready } => {
             let image = shifted_image(image);
-            let d = detile(&shape, &hosted, new, b.offset, bytes, cpu, image.as_ref(), DETILED_BYTES, kept_check());
-            (id, d, shape, new, origin)
+            let d = detile(&shape, &hosted, new, b.offset, bytes, cpu, image.as_ref(), DetileSource::Worker, kept_check());
+            (id, d, shape, new, origin, ready)
         }
     };
     if d.misplaced {
@@ -1114,7 +1117,7 @@ pub fn landed(into: Destination, ok: bool) {
     // have been released, only for an actual upload. Do not move the
     // queue, the completion, or publication of the new mip range.
     if let Some(Op::Upload { into, .. }) = &d.upload {
-        into.prepare_mip();
+        into.prepare_mip(ready);
     }
     with_mips(|m| {
         let Ok(r) = record_in(&mut m.slots, handle) else { return };
@@ -1257,6 +1260,13 @@ fn relocated(
     r
 }
 
+/// Only storage workers may wait for another worker to make an upload arena.
+/// Loaded textures are handed out synchronously on the calling thread.
+enum DetileSource {
+    Worker,
+    Loaded,
+}
+
 /// Detiles the levels of `new` whose bytes lie whole in a buffer holding the
 /// range's image from `offset` (`bytes`) into upload memory, as uploads into
 /// `hosted`, of `shape`. A buffer that holds the whole image is detiled by
@@ -1267,7 +1277,7 @@ fn relocated(
 ///
 /// `image`: the layout the range's bytes are in and the title level its
 /// level 0 is, where that is not the texture's own ([`Range::shifted`]).
-/// The bytes detiled are counted in `count`. With `hashes`, each piece
+/// The bytes detiled are counted by source. With `hashes`, each piece
 /// detiled is hashed ([`Detiled::hashes`]).
 #[allow(clippy::too_many_arguments)]
 fn detile(
@@ -1278,7 +1288,7 @@ fn detile(
     bytes: &[u8],
     cpu: bool,
     image: Option<&(larp_formats::texture::Layout, u32)>,
-    count: usize,
+    source: DetileSource,
     hashes: bool,
 ) -> Detiled {
     let _zone = larp_tracy::zone!("mips: detile a read");
@@ -1342,7 +1352,11 @@ fn detile(
     if parts.is_empty() {
         return d;
     }
-    let Some((buffer, at, data)) = crate::texevents::upload_memory(total) else {
+    let (count, upload) = match source {
+        DetileSource::Worker => (DETILED_BYTES, crate::texevents::upload_memory(total)),
+        DetileSource::Loaded => (LOADED_BYTES, crate::texevents::upload_memory_sync(total)),
+    };
+    let Some((buffer, at, data)) = upload else {
         add(NO_UPLOAD, 1);
         return d;
     };
@@ -2060,7 +2074,7 @@ pub fn hand_out_loaded(l: &Loaded) -> u64 {
     match (&shape, &hosted) {
         (Some(shape), Some(hosted)) if !bytes.is_empty() => {
             let mips = shape.layout().desc.mips;
-            let d = detile(shape, hosted, (0, mips), 0, bytes, false, None, LOADED_BYTES, false);
+            let d = detile(shape, hosted, (0, mips), 0, bytes, false, None, DetileSource::Loaded, false);
             let layout = shape.layout();
             let slices = if layout.desc.dimension == larp_formats::texture::Dimension::Tex3d { 1 } else { layout.slices };
             let missing = (mips * slices) as usize - d.done.len().min((mips * slices) as usize);

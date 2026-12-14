@@ -15,11 +15,12 @@
 //! channel counts, or block sizes output silence.
 //! The opt-in dry path preserves audible convolution routes on other layouts.
 //! The LARP_DSP_DRY_GAIN_DB setting adjusts that path in decibels.
+//! Optional peak softening and mute affect only those dry routes, before mixing.
 #![allow(non_snake_case)]
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
 use std::ffi::c_void;
-use std::sync::atomic::{Ordering, fence};
+use std::sync::atomic::{AtomicU32, Ordering, fence};
 use std::sync::{Mutex, OnceLock};
 
 mod convolution;
@@ -103,8 +104,7 @@ pub struct Stream {
     channels: u32,
     status: Box<Status>,
     convolution: Option<ConvolutionState>,
-    dry: bool,
-    dry_gain: f32,
+    dry_gain: Option<&'static AtomicU32>,
     interleaved: bool,
 }
 
@@ -220,8 +220,7 @@ pub extern "system" fn XDspActivate(
             result: S_OK,
         }),
         convolution: if dry { None } else { ConvolutionState::from_desc(desc) },
-        dry,
-        dry_gain: if dry { dry_gain() } else { 1.0 },
+        dry_gain: dry.then(dry_gain),
         interleaved: channels == 2 && options & DEINTERLEAVED == 0,
     });
     // SAFETY: checked non-null.
@@ -249,25 +248,79 @@ fn dry_convolution() -> bool {
     *DRY.get_or_init(|| std::env::var_os("LARP_DSP_DRY_CONVOLUTION").is_some_and(|v| v == "1"))
 }
 
-fn dry_gain() -> f32 {
-    static GAIN: OnceLock<f32> = OnceLock::new();
-    *GAIN.get_or_init(|| decode_dry_gain(std::env::var("LARP_DSP_DRY_GAIN_DB").ok().as_deref()))
+// Resolve the environment once at activation or the first menu change.
+// Every live dry stream shares the same scalar. No other data is
+// published with it, so each block needs only a relaxed load.
+fn dry_gain() -> &'static AtomicU32 {
+    static GAIN: OnceLock<AtomicU32> = OnceLock::new();
+    GAIN.get_or_init(|| {
+        let gain = decode_dry_gain(std::env::var("LARP_DSP_DRY_GAIN_DB").ok().as_deref());
+        AtomicU32::new(gain.to_bits())
+    })
+}
+
+pub(crate) fn set_dry_gain_db(value: &str) {
+    dry_gain().store(decode_dry_gain(Some(value)).to_bits(), Ordering::Relaxed);
+}
+
+// One snapshot per block. Mute leaves the user's gain and peak choice intact.
+const DRY_PEAKS: u32 = 1;
+const DRY_MUTE: u32 = 2;
+static DRY_FLAGS: AtomicU32 = AtomicU32::new(0);
+
+fn set_dry_flag(flags: &AtomicU32, bit: u32, enabled: bool) {
+    if enabled {
+        flags.fetch_or(bit, Ordering::Relaxed);
+    } else {
+        flags.fetch_and(!bit, Ordering::Relaxed);
+    }
+}
+
+pub(crate) fn set_dry_peaks(enabled: bool) {
+    set_dry_flag(&DRY_FLAGS, DRY_PEAKS, enabled);
+}
+
+pub(crate) fn set_dry_mute(enabled: bool) {
+    set_dry_flag(&DRY_FLAGS, DRY_MUTE, enabled);
+}
+
+/// Unity slope up to the knee. The remaining headroom then decreases
+/// smoothly towards zero, with the same slope at the join on both sides.
+fn soft_dry_peak(sample: f32) -> f32 {
+    const KNEE: f32 = 0.875;
+    const ROOM: f32 = 1.0 - KNEE;
+    if !sample.is_finite() {
+        return 0.0;
+    }
+    let level = sample.abs();
+    if level <= KNEE {
+        return sample;
+    }
+    (1.0 - ROOM * ROOM / (level - KNEE + ROOM)).copysign(sample)
 }
 
 fn decode_dry_gain(value: Option<&str>) -> f32 {
-    let db = value
+    10.0_f32.powf(dry_gain_db(value) / 20.0)
+}
+
+pub(crate) fn dry_gain_db(value: Option<&str>) -> f32 {
+    value
         .and_then(|value| value.trim().parse::<f32>().ok())
         .filter(|db| db.is_finite())
         .unwrap_or(0.0)
-        .clamp(-12.0, 12.0);
-    10.0_f32.powf(db / 20.0)
+        .clamp(-12.0, 12.0)
 }
 
 /// # Safety
 /// Both pointers cover one block of floats. The buffers may overlap or be
 /// unaligned, and the output must be writable.
-unsafe fn copy_dry(command: &Command, frames: usize, channels: usize, interleaved: bool, gain: f32) {
+unsafe fn copy_dry(command: &Command, frames: usize, channels: usize, interleaved: bool, gain: f32, flags: u32) {
     let samples = frames * channels;
+    if flags & DRY_MUTE != 0 {
+        // SAFETY: the entire output block is writable, including unaligned blocks.
+        unsafe { std::ptr::write_bytes(command.output.cast::<u8>(), 0, samples * size_of::<f32>()) };
+        return;
+    }
     // SAFETY: both buffers cover the complete block, and copy permits overlap.
     unsafe {
         std::ptr::copy(
@@ -276,17 +329,30 @@ unsafe fn copy_dry(command: &Command, frames: usize, channels: usize, interleave
             samples * size_of::<f32>(),
         );
     }
-    if gain == 1.0 && command.gains == [1.0, 1.0] {
-        return;
+    // Select once. Without protection, the unity path remains a single copy
+    // and the ordinary ramp does no per-sample peak work.
+    // SAFETY: the preceding copy initialized every output sample.
+    unsafe {
+        if flags & DRY_PEAKS != 0 {
+            dry_ramp::<true>(command, frames, channels, interleaved, gain);
+        } else if gain != 1.0 || command.gains != [1.0, 1.0] {
+            dry_ramp::<false>(command, frames, channels, interleaved, gain);
+        }
     }
+}
+
+/// # Safety
+/// The output contains one initialized, writable block of possibly unaligned floats.
+unsafe fn dry_ramp<const PEAKS: bool>(command: &Command, frames: usize, channels: usize, interleaved: bool, gain: f32) {
     let [begin, end] = command.gains.map(|value| value * gain);
     let step = (end - begin) / frames as f32;
-    for sample in 0..samples {
+    for sample in 0..frames * channels {
         let frame = if interleaved { sample / channels } else { sample % frames };
         // SAFETY: each sample is within the output block and may be unaligned.
         unsafe {
             let at = command.output.add(sample);
-            at.write_unaligned(at.read_unaligned() * (begin + step * frame as f32));
+            let value = at.read_unaligned() * (begin + step * frame as f32);
+            at.write_unaligned(if PEAKS { soft_dry_peak(value) } else { value });
         }
     }
 }
@@ -304,7 +370,7 @@ pub extern "system" fn XDspSubmitCommand(
     // SAFETY: a stream from `XDspActivate`, the title's command.
     let (stream, command) = unsafe { (&mut *stream, &*command) };
     if !command.output.is_null() {
-        if stream.dry && !command.input.is_null() {
+        if let Some(gain) = stream.dry_gain && !command.input.is_null() {
             // SAFETY: the activated stream describes the two supplied buffers.
             unsafe {
                 copy_dry(
@@ -312,7 +378,8 @@ pub extern "system" fn XDspSubmitCommand(
                     stream.frames as usize,
                     stream.channels as usize,
                     stream.interleaved,
-                    stream.dry_gain,
+                    f32::from_bits(gain.load(Ordering::Relaxed)),
+                    DRY_FLAGS.load(Ordering::Relaxed),
                 )
             };
         } else if let Some(conv) = stream.convolution.as_mut()
@@ -417,7 +484,7 @@ mod tests {
             let mut output = [0.0; 4];
             let command = Command { gains: [0.0, 1.0], input: samples.as_ptr(), output: output.as_mut_ptr(), reserved: 0 };
             // SAFETY: both arrays hold two stereo frames.
-            unsafe { copy_dry(&command, 2, 2, interleaved, 1.0) };
+            unsafe { copy_dry(&command, 2, 2, interleaved, 1.0, 0) };
             assert_eq!(output, expected);
         }
     }
@@ -432,8 +499,33 @@ mod tests {
             reserved: 0,
         };
         // SAFETY: both four-sample ranges fit in the block.
-        unsafe { copy_dry(&command, 4, 1, false, 1.0) };
+        unsafe { copy_dry(&command, 4, 1, false, 1.0, 0) };
         assert_eq!(block, [1.0, 1.0, 2.0, 3.0, 4.0]);
+    }
+
+    #[test]
+    fn dry_gain_changes_on_an_active_stream_at_the_next_block() {
+        static GAIN: AtomicU32 = AtomicU32::new(1.0f32.to_bits());
+        let mut stream = Stream {
+            dsp: std::ptr::null_mut(),
+            frames: 2,
+            channels: 1,
+            status: Box::new(Status { submitted: 0, completed: 0, reserved: 0, result: S_OK }),
+            convolution: None,
+            dry_gain: Some(&GAIN),
+            interleaved: false,
+        };
+        let input = [0.25, -0.5];
+        let mut output = [0.0; 2];
+        let command = Command { gains: [0.5, 1.0], input: input.as_ptr(), output: output.as_mut_ptr(), reserved: 0 };
+        for db in ["0", "5", "-6", "0"] {
+            let gain = decode_dry_gain(Some(db));
+            GAIN.store(gain.to_bits(), Ordering::Relaxed);
+            assert_eq!(XDspSubmitCommand(&raw mut stream, &command, std::ptr::null_mut()), S_OK);
+            assert!((output[0] - 0.125 * gain).abs() < 1e-6);
+            assert!((output[1] + 0.375 * gain).abs() < 1e-6);
+        }
+        assert_eq!(stream.status.completed, 4);
     }
 
     #[test]
@@ -447,8 +539,60 @@ mod tests {
         let mut output = [0.0; 2];
         let command = Command { gains: [0.0, 1.0], input: input.as_ptr(), output: output.as_mut_ptr(), reserved: 0 };
         // SAFETY: the arrays hold two mono frames.
-        unsafe { copy_dry(&command, 2, 1, false, gain) };
+        unsafe { copy_dry(&command, 2, 1, false, gain, 0) };
         assert_eq!(output, [0.0, -gain * 0.25]);
+    }
+
+    #[test]
+    fn dry_peaks_pass_quiet_samples_and_soften_both_polarities() {
+        for x in [-0.875_f32, -0.0, 0.0, 0.5, 0.875] {
+            assert_eq!(soft_dry_peak(x).to_bits(), x.to_bits());
+        }
+        let mut last = 0.875;
+        for x in [0.876, 1.0, 2.0, 10.0, f32::MAX] {
+            let y = soft_dry_peak(x);
+            assert!(y >= last && y <= 1.0 && y < x);
+            assert_eq!(soft_dry_peak(-x), -y);
+            last = y;
+        }
+        for x in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(soft_dry_peak(x), 0.0);
+        }
+    }
+
+    #[test]
+    fn dry_peaks_follow_the_command_ramp_and_gain_in_both_stereo_layouts() {
+        let limited = soft_dry_peak(1.5);
+        for (interleaved, expected) in [
+            (true, [0.75, -0.75, limited, -limited]),
+            (false, [0.75, -limited, 0.75, -limited]),
+        ] {
+            let input = [0.75, -0.75, 0.75, -0.75];
+            let mut output = [0.0; 4];
+            let command = Command { gains: [0.5, 1.5], input: input.as_ptr(), output: output.as_mut_ptr(), reserved: 0 };
+            // SAFETY: both arrays hold two stereo frames.
+            unsafe { copy_dry(&command, 2, 2, interleaved, 2.0, DRY_PEAKS) };
+            assert_eq!(output, expected);
+        }
+    }
+
+    #[test]
+    fn dry_mute_preserves_peak_choice_and_neutral_reproduces_the_original_block() {
+        let flags = AtomicU32::new(0);
+        let input = [2.0, -0.25];
+        let mut output = [0.0; 2];
+        let command = Command { gains: [1.0, 1.0], input: input.as_ptr(), output: output.as_mut_ptr(), reserved: 0 };
+        for (bit, on, expected) in [
+            (DRY_PEAKS, true, [soft_dry_peak(2.0), -0.25]),
+            (DRY_MUTE, true, [0.0, 0.0]),
+            (DRY_MUTE, false, [soft_dry_peak(2.0), -0.25]),
+            (DRY_PEAKS, false, input),
+        ] {
+            set_dry_flag(&flags, bit, on);
+            // SAFETY: both arrays hold two mono samples.
+            unsafe { copy_dry(&command, 2, 1, false, 1.0, flags.load(Ordering::Relaxed)) };
+            assert_eq!(output, expected);
+        }
     }
 
     #[test]

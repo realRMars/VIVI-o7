@@ -102,6 +102,16 @@ pub fn ask(budget: Option<u64>) {
     }
 }
 
+/// Return (process usage, effective budget) in bytes while F10 is open. Query
+/// without changing the streamer's accounting for placements since its last
+/// look. A missing host, bad query or zero budget gives no reading.
+pub fn menu_capacity() -> Option<(u64, u64)> {
+    let [local, _] = crate::host::host_if_initialized()?.video_memory_groups()?;
+    let asked = ASKED.load(Relaxed);
+    let budget = if asked == 0 { local[0] } else { local[0].min(asked) };
+    (budget > 0).then_some((local[1], budget))
+}
+
 /// The card's memory as the layer goes by it, in bytes.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Figures {

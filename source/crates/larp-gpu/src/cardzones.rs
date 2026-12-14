@@ -93,8 +93,8 @@
 //! had the list: lists that take no timestamps, the host's own step from
 //! one list to the next, and the read-back of the list before, which is
 //! behind its last timestamp. That last is measured: one
-//! close in [`PROBE_EVERY`] reads its timestamps back twice with a
-//! timestamp between, and the report scales what the first took.
+//! close in [`PROBE_EVERY`] appends one timestamp behind the normal
+//! read-back. Only that last timestamp needs a second resolve.
 
 use crate::host::HostList;
 use std::borrow::Cow;
@@ -109,6 +109,20 @@ use windows::Win32::Graphics::Direct3D12::{
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 use windows::core::Interface;
+
+mod depth;
+pub(crate) use depth::{DepthBoundary, DepthMark, DepthVariant, depth_boundary};
+
+#[cfg(test)]
+pub(crate) fn verify_rendered_sample(list: &HostList) {
+    let m = list.zones.marks();
+    assert_eq!(m.closed, m.marks.len() + 1);
+    let mut detail = depth::Detail::default();
+    for &(at, start) in &m.depth {
+        detail.record(start, 0, &m, at);
+    }
+    depth::verify_rendered_probe(&detail);
+}
 
 /// The mark at the start of a list ([`own`]): what the title records before
 /// its first draw or dispatch there (clears, copies, barriers).
@@ -139,6 +153,60 @@ fn on() -> bool {
 #[inline(always)]
 pub(crate) fn draws_by_pipeline() -> bool {
     times()
+}
+
+
+/// VIVI's ordinary gameplay profile needs depth work, upscaling, compute
+/// and queue gaps. Keep their boundaries, but avoid a timestamp for every
+/// unrelated graphics PSO switch. Full pipeline profiling stays available.
+/// This only changes the labels and timestamps on a list, never its draws.
+#[inline]
+pub(crate) fn focused() -> bool {
+    static FOCUS: OnceLock<bool> = OnceLock::new();
+    !larp_tracy::ON && times() && *FOCUS.get_or_init(|| larp_core::switch::on("LARP_TIMING_FOCUS"))
+}
+
+#[inline]
+pub(crate) fn mark_pipeline(
+    list: &HostList, what: u64, grouped: bool,
+    describe: impl FnOnce() -> (Cow<'static, str>, Option<DepthMark>),
+) {
+    if !grouped {
+        mark_with_depth(list, what, describe);
+        return;
+    }
+    // A whole recording gets the same decision. Mix the non-repeating
+    // recording id rather than taking every Nth frame (which can alias
+    // cascades or a predictable list order).
+    ordinary(list, what, sample_recording(list.id()), describe);
+}
+
+const ORDINARY: &str = "draws: other graphics (grouped)";
+
+#[inline]
+fn sample_recording(id: u64) -> bool {
+    let x = id.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    (x ^ (x >> 31)) & 15 == 0
+}
+
+/// Only called with focused timing on. Sampled stretches replace grouped
+/// stretches on their own lists; neither the draws nor their order change.
+#[inline]
+fn ordinary(
+    list: &HostList, what: u64, sampled: bool,
+    describe: impl FnOnce() -> (Cow<'static, str>, Option<DepthMark>),
+) {
+    let scope = SCOPE.get();
+    let id = if sampled { what } else { ORDINARY.as_ptr() as u64 };
+    let key = marker_key(id, scope);
+    if list.zones.key.load(Ordering::Relaxed) == key { return; }
+    let name = if sampled { describe().0 } else { Cow::Borrowed(ORDINARY) };
+    marked(&list.list, &list.zones, key, scope, name, None, sampled);
+}
+
+#[inline(always)]
+fn marker_key(what: u64, scope: Option<&'static str>) -> u64 {
+    (what ^ scope.map_or(0, |s| (s.as_ptr() as u64).rotate_left(32))) | 1
 }
 
 /// Marks a list keeps: one timestamp each and one at the close. By
@@ -179,18 +247,15 @@ pub fn title_records(what: Option<&'static str>) -> Option<&'static str> {
 /// The timestamps of a list and where they are read.
 struct Stamps {
     heap: ID3D12QueryHeap,
-    /// Room for the heap's timestamps twice: a close reads them back into
-    /// the first half, and a close that measures the read-back
-    /// ([`PROBE_EVERY`]) into the second half first.
+    /// One u64 per timestamp, including the optional read-back probe.
     back: ID3D12Resource,
     /// `back`, mapped for as long as it lives.
     at: *const u64,
-    /// The heap's timestamps: the bytes of half of `back`, over 8.
-    count: u32,
 }
 
 /// A place in a list where its work became another kind.
 struct Mark {
+    sampled: bool,
     scope: Option<&'static str>,
     name: Cow<'static, str>,
 }
@@ -200,6 +265,9 @@ struct Marks {
     stamps: Option<Stamps>,
     /// Mark `i` is at timestamp `i`.
     marks: Vec<Mark>,
+    /// Only the tracked depth pipeline carries target and state metadata.
+    depth: Vec<(u32, DepthMark)>,
+    sample: Option<depth::Sample>,
     /// Whether this recording takes timestamps: a profiler was connected
     /// at its first mark.
     on: bool,
@@ -219,6 +287,7 @@ unsafe impl Send for Marks {}
 pub(crate) struct OnList {
     /// What the last mark was for (0: none since the reset).
     key: AtomicU64,
+    depth_region: AtomicU8,
     marks: Mutex<Marks>,
 }
 
@@ -233,8 +302,11 @@ impl OnList {
             return;
         }
         self.key.store(0, Ordering::Relaxed);
+        self.depth_region.store(0, Ordering::Relaxed);
         let mut m = self.marks();
         m.marks.clear();
+        m.depth.clear();
+        m.sample = None;
         (m.on, m.closed, m.probed) = (false, 0, false);
     }
 }
@@ -255,7 +327,7 @@ fn stamps(count: u32) -> Option<Stamps> {
     let readback = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_READBACK, ..Default::default() };
     let desc = D3D12_RESOURCE_DESC {
         Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
-        Width: u64::from(count) * 8 * 2,
+        Width: depth::buffer_bytes(count),
         Height: 1,
         DepthOrArraySize: 1,
         MipLevels: 1,
@@ -278,7 +350,7 @@ fn stamps(count: u32) -> Option<Stamps> {
         back.as_ref()?.Map(0, None, Some(&mut at)).ok()?;
     }
     crate::hostmem::committed(crate::hostmem::Pool::Diagnostics, &readback, back.as_ref()?);
-    Some(Stamps { heap: heap?, back: back?, at: at.cast(), count })
+    Some(Stamps { heap: heap?, back: back?, at: at.cast() })
 }
 
 /// Before work of kind `what` (not 0) is recorded into `list`: a mark
@@ -286,13 +358,25 @@ fn stamps(count: u32) -> Option<Stamps> {
 /// phase of the title's.
 #[inline(always)]
 pub(crate) fn mark(list: &HostList, what: u64, name: impl FnOnce() -> Cow<'static, str>) {
+    mark_with_depth(list, what, || (name(), None));
+}
+
+/// Record initial clipping and the actual surface only on a pipeline change
+/// or after a recorded boundary. Identical draws keep their original key.
+#[inline(always)]
+pub(crate) fn mark_with_depth(
+    list: &HostList,
+    what: u64,
+    describe: impl FnOnce() -> (Cow<'static, str>, Option<DepthMark>),
+) {
     if !on() {
         return;
     }
     let scope = SCOPE.get();
-    let key = (what ^ scope.map_or(0, |s| (s.as_ptr() as u64).rotate_left(32))) | 1;
+    let key = marker_key(what, scope);
     if list.zones.key.load(Ordering::Relaxed) != key {
-        marked(&list.list, &list.zones, key, scope, name());
+        let (name, depth) = describe();
+        marked(&list.list, &list.zones, key, scope, name, depth, false);
     }
 }
 
@@ -309,6 +393,8 @@ fn marked(
     key: u64,
     scope: Option<&'static str>,
     name: Cow<'static, str>,
+    depth: Option<DepthMark>,
+    sampled: bool,
 ) {
     zones.key.store(key, Ordering::Relaxed);
     let mut m = zones.marks();
@@ -327,11 +413,26 @@ fn marked(
         return;
     }
     let at = m.marks.len() as u32;
+    depth::finish(list, &mut m.sample);
     if let Some(stamps) = &m.stamps {
         // SAFETY: an open list and its own heap.
         unsafe { list.EndQuery(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, at) };
     }
-    m.marks.push(Mark { scope, name });
+    depth::region(zones, &name, depth.is_some());
+    // When this is the last mark, later PSOs can share its interval because
+    // their marks no longer fit. Do not credit those draws to a mesh query.
+    let partner = if sampled && m.sample.is_none() && m.marks.len() + 1 < limit() {
+        family_bucket(&name).map(|(base, _)| mesh_partner(base))
+    } else { None };
+    m.marks.push(Mark { scope, name, sampled });
+    if let Some(start) = depth {
+        m.depth.push((at, start));
+        if m.sample.is_none() {
+            m.sample = depth::sample(list, at, start.area);
+        }
+    } else if let Some(partner) = partner {
+        m.sample = depth::mesh_sample(list, at, partner);
+    }
 }
 
 /// At the close of `list`, behind everything recorded into it: the last
@@ -350,22 +451,27 @@ fn close_on(list: &ID3D12GraphicsCommandList, zones: &OnList) {
     if !m.on || count == 0 {
         return;
     }
+    depth::finish(list, &mut m.sample);
     let Some(stamps) = &m.stamps else {
         return;
     };
-    // One close in so many measures what the read-back takes: the same
-    // read-back first, into the buffer's second half, and a timestamp
-    // behind it. The read-back that counts then takes that timestamp too.
+    // Keep the first result. Resolving all the original queries a second
+    // time just to get the last timestamp duplicates work on the GPU.
     let probed = times() && PROBES.fetch_add(1, Ordering::Relaxed) % PROBE_EVERY == 0;
     // SAFETY: an open list, its own heap and read-back buffer.
     unsafe {
         list.EndQuery(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, count);
+        list.ResolveQueryData(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, 0, count + 1, &stamps.back, 0);
         if probed {
-            let half = u64::from(stamps.count) * 8;
-            list.ResolveQueryData(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, 0, count + 1, &stamps.back, half);
-            list.EndQuery(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, count + 1);
+            // stamps() reserves limit + 2 entries. This final write is
+            // aligned and disjoint even when every normal mark was used.
+            let last = count + 1;
+            list.EndQuery(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, last);
+            list.ResolveQueryData(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, last, 1, &stamps.back, u64::from(last) * 8);
         }
-        list.ResolveQueryData(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, 0, count + 1 + u32::from(probed), &stamps.back, 0);
+    }
+    if let Some(sample) = &m.sample {
+        sample.resolve(list, stamps);
     }
     (m.closed, m.probed) = (count as usize + 1, probed);
 }
@@ -437,7 +543,7 @@ pub(crate) fn layer(list: &ID3D12GraphicsCommandList, ahead: bool, name: &'stati
     layer.zones.reset();
     (layer.list, layer.queue, layer.ahead, layer.at) = (list.as_raw() as usize, crate::queues::GRAPHICS, ahead, None);
     layer.sent = Sending::default();
-    marked(list, &layer.zones, key(name), None, Cow::Borrowed(name));
+    marked(list, &layer.zones, key(name), None, Cow::Borrowed(name), None, false);
     LAYERS.with(|l| l.borrow_mut().push(layer));
 }
 
@@ -469,7 +575,7 @@ fn key(name: &'static str) -> u64 {
 }
 
 /// Marks a list its owner lands keeps ([`OwnerLanded`]): frame generation's
-/// take two.
+/// second pass.
 const OWNER_LANDED_MARKS: usize = 2;
 
 /// The marks of a list of the layer's own that is no flight's (frame
@@ -502,7 +608,7 @@ impl OwnerLanded {
                 return;
             }
         }
-        marked(list, &self.zones, key(name), None, Cow::Borrowed(name));
+        marked(list, &self.zones, key(name), None, Cow::Borrowed(name), None, false);
     }
 
     /// Before work of another kind is recorded into `list`: a mark under
@@ -525,7 +631,7 @@ impl OwnerLanded {
             FULL.fetch_add(1, Ordering::Relaxed);
             return;
         }
-        marked(list, &self.zones, key, None, Cow::Borrowed(name));
+        marked(list, &self.zones, key, None, Cow::Borrowed(name), None, false);
     }
 
     /// Before `list` is closed and sent to the graphics queue, behind
@@ -753,7 +859,7 @@ fn landed_on(queue: usize, zones: &OnList, sent: Sending) {
     // into; the run is over.
     let t = unsafe { std::slice::from_raw_parts(stamps.at, m.closed + usize::from(m.probed)) };
     if times() {
-        sum(queue, &m.marks, t);
+        sum(queue, &m, t);
         // The list's end: its close, or behind the read-back a close that
         // measured it took first, so that the time to the next list holds
         // one read-back as any list's does.
@@ -803,23 +909,348 @@ struct Sum {
     longest: u64,
 }
 
-/// [`Sum`]s by mark name, per host queue.
-static SUMS: [Mutex<Option<std::collections::HashMap<String, Sum>>>; 2] = [const { Mutex::new(None) }; 2];
+/// Clipped area at the start of a tracked depth stretch. These are bounds,
+/// not shaded pixels. Adjacent clears and barriers have separate boundaries.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum DepthStart {
+    Unknown,
+    Empty,
+    UpTo512Sq,
+    UpTo1024Sq,
+    UpTo2048Sq,
+    Larger,
+}
+
+/// Keep the breakdown outside the main sums, under the same lock and in
+/// the same report window. Do not double count it as more work on the card.
+#[derive(Default)]
+struct QueueSums {
+    sampled: std::collections::HashMap<String, Sum>,
+    names: std::collections::HashMap<String, Sum>,
+    depth: [Sum; DepthStart::Larger as usize + 1],
+    depth_detail: depth::Detail,
+    family: [FamilyCost; FAMILY_BUCKETS.len()],
+    plain_six: [PartnerCost; PARTNERS.len()],
+}
+
+// 553's top pixel program ran behind two different mesh programs. Keep
+// the measured interval attached to the whole pipeline. These are subsets
+// of the ordinary sample, never more time to add to the queue or to depth.
+const FAMILY_BUCKETS: [&str; 8] = [
+    "1:plain:fixed", "1:plain:counted", "1:quad:fixed", "1:quad:counted",
+    "6:plain:fixed", "6:plain:counted", "6:quad:fixed", "6:quad:counted",
+];
+
+fn family_bucket(name: &str) -> Option<(&str, usize)> {
+    let (base, label) = name.strip_suffix(']')?.rsplit_once(" [vivi:")?;
+    let mesh = base.starts_with("draws: mesh ") || base.contains("[mesh ");
+    let pixel = base.ends_with(" + pixel 3b8e20bfbc47af72") || base.ends_with("[pixel 3b8e20bfbc47af72]");
+    if !mesh || !pixel { return None; }
+    let bucket = FAMILY_BUCKETS.iter().position(|&key| key == label)?;
+    Some((base, bucket))
+}
+
+// In 554 the longest detailed probe was shorter than the average
+// measured interval. Use all landed timestamps for the duration split,
+// leaving the existing single query slot and retirement path untouched.
+const PARTNERS: [&str; 3] = ["674e860f9713b8ce", "dbbc6ccc56963935", "other"];
+const SIX_PLAIN_COUNTED: usize = 5;
+static REPORT_HZ: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+
+fn mesh_partner(base: &str) -> usize {
+    let key = base.split_once("mesh ").map(|(_, tail)| tail.split([' ', ']']).next().unwrap_or(""));
+    PARTNERS[..2].iter().position(|&p| Some(p) == key).unwrap_or(2)
+}
+
+#[derive(Default)]
+struct PartnerCost {
+    all: FamilyCost,
+    // Under 200 us, 200 us to below 1 ms, 1 ms and up, no clock yet.
+    bins: [Sum; 4],
+}
+
+impl PartnerCost {
+    fn record(&mut self, ticks: u64, hz: u64, stats: Option<depth::MeshStats>) {
+        self.all.record(ticks, stats);
+        let bin = if hz == 0 { 3 } else if ticks < hz.div_ceil(5000) { 0 }
+            else if ticks < hz.div_ceil(1000) { 1 } else { 2 };
+        self.bins[bin].record(ticks);
+    }
+
+    fn report(&self, queue: usize, ms: &impl Fn(u64) -> f64, partner: &str) {
+        if self.all.total.stretches == 0 { return; }
+        let counts = self.bins.map(|s| s.stretches);
+        let costs = self.bins.map(|s| ms(s.ticks));
+        tracing::info!(target: "larp_gpu::host", queue, partner, counts = ?counts, costs_ms = ?costs,
+            max_ms = ms(self.all.total.longest), samples = self.all.measured.stretches,
+            sampled_ms = ms(self.all.measured.ticks), ms_invocations = self.all.mesh,
+            ms_primitives = self.all.primitives, ps_invocations = self.all.pixels,
+            "six target counted: durations by mesh partner");
+    }
+}
+
+#[test]
+fn counted_six_preserves_every_tick_including_uncalibrated_intervals() {
+    assert_eq!(FAMILY_BUCKETS[SIX_PLAIN_COUNTED], "6:plain:counted");
+    assert_eq!(mesh_partner("draws: mesh 674e860f9713b8ce + pixel test"), 0);
+    assert_eq!(mesh_partner("draws: A [mesh dbbc6ccc56963935] + pixel test"), 1);
+    assert_eq!(mesh_partner("draws: mesh dbbc6ccc569639350 + pixel test"), 2);
+    let mut cost = PartnerCost::default();
+    for ticks in [199, 200, 999, 1000, 1001] { cost.record(ticks, 1_000_000, None); }
+    cost.record(301, 0, None);
+    assert_eq!(cost.bins.map(|s| s.stretches), [1, 2, 2, 1]);
+    assert_eq!(cost.bins.map(|s| s.ticks), [199, 1199, 2001, 301]);
+    assert_eq!(cost.all.total.ticks, 3700);
+}
+
+#[derive(Default)]
+struct FamilyCost {
+    total: Sum,
+    measured: Sum,
+    mesh: u64,
+    primitives: u64,
+    pixels: u64,
+}
+
+impl FamilyCost {
+    fn record(&mut self, ticks: u64, probe: Option<depth::MeshStats>) {
+        self.total.record(ticks);
+        if let Some(s) = probe {
+            self.measured.record(ticks);
+            self.mesh += s.MSInvocations;
+            self.primitives += s.MSPrimitives;
+            self.pixels += s.PSInvocations;
+        }
+    }
+
+    fn report(&self, queue: usize, frames: f64, ms: &impl Fn(u64) -> f64, bucket: &str) {
+        if self.total.stretches == 0 { return; }
+        tracing::info!(target: "larp_gpu::host", queue, frames, bucket,
+            intervals = self.total.stretches, total_ms = ms(self.total.ticks),
+            samples = self.measured.stretches, sampled_ms = ms(self.measured.ticks),
+            ms_invocations = self.mesh, ms_primitives = self.primitives, ps_invocations = self.pixels,
+            "ordinary family: sampled pipeline intervals");
+    }
+}
+
+static SUMS: [Mutex<Option<QueueSums>>; 2] = [const { Mutex::new(None) }; 2];
 
 /// Adds a landed list's stretches to the sums of `queue`.
-fn sum(queue: usize, marks: &[Mark], t: &[u64]) {
+fn sum(queue: usize, marks: &Marks, t: &[u64]) {
     let mut sums = SUMS[queue].lock().unwrap_or_else(|e| e.into_inner());
-    let sums = sums.get_or_insert_with(Default::default);
-    for (k, mark) in marks.iter().enumerate() {
+    sum_marks_at(sums.get_or_insert_with(Default::default), marks, t, REPORT_HZ[queue].load(Ordering::Relaxed));
+}
+
+#[cfg(test)]
+fn sum_marks(sums: &mut QueueSums, marks: &Marks, t: &[u64]) {
+    sum_marks_at(sums, marks, t, 0);
+}
+
+fn sum_marks_at(sums: &mut QueueSums, marks: &Marks, t: &[u64], hz: u64) {
+    for &(at, start) in &marks.depth {
+        let k = at as usize;
         let ticks = t[k + 1].saturating_sub(t[k]);
-        let s = match sums.get_mut(mark.name.as_ref()) {
-            Some(s) => s,
-            None => sums.entry(mark.name.as_ref().to_owned()).or_default(),
-        };
-        s.stretches += 1;
-        s.ticks += ticks;
-        s.longest = s.longest.max(ticks);
+        sums.depth[start.area as usize].record(ticks);
+        sums.depth_detail.record(start, ticks, marks, at);
     }
+    let mut k = 0;
+    while k < marks.marks.len() {
+        let mark = &marks.marks[k];
+        if !mark.sampled {
+            record_ticks(&mut sums.names, &mark.name, t[k + 1].saturating_sub(t[k]));
+            k += 1;
+            continue;
+        }
+        // Preserve the original grouped count and longest stretch. Keep
+        // the per-pipeline distribution out of queue totals and boundaries.
+        let begin = k;
+        while let Some(m) = marks.marks.get(k)
+            && m.sampled && m.scope == mark.scope
+        {
+            let ticks = t[k + 1].saturating_sub(t[k]);
+            let pair = if let Some((base, bucket)) = family_bucket(&m.name) {
+                let stats = depth::mesh_counts(marks, k as u32);
+                sums.family[bucket].record(ticks, stats);
+                if bucket == SIX_PLAIN_COUNTED {
+                    sums.plain_six[mesh_partner(base)].record(ticks, hz, stats);
+                }
+                base
+            } else {
+                m.name.as_ref()
+            };
+            record_ticks(&mut sums.sampled, pair, ticks);
+            k += 1;
+        }
+        record_ticks(&mut sums.names, ORDINARY, t[k].saturating_sub(t[begin]));
+    }
+}
+
+fn record_ticks(map: &mut std::collections::HashMap<String, Sum>, name: &str, ticks: u64) {
+    match map.get_mut(name) {
+        Some(s) => s,
+        None => map.entry(name.to_owned()).or_default(),
+    }.record(ticks);
+}
+
+/// Raw ticks are converted once at the landing queue frequency. Only the
+/// sampled duration has programme identities. The rest is left unassigned.
+fn report_sampled(
+    queue: usize, frames: f64, ms: &impl Fn(u64) -> f64, grouped_ticks: u64,
+    sampled: std::collections::HashMap<String, Sum>,
+) {
+    if sampled.is_empty() { return; }
+    let mut stages = std::collections::HashMap::<&str, u64>::new();
+    let mut families = [0_u64; 3];
+    let mut pairs = Vec::with_capacity(sampled.len());
+    let mut intervals = 0;
+    for (name, sum) in &sampled {
+        let programs = name.strip_prefix(DRAWS).unwrap_or(name);
+        let family = if programs.starts_with("mesh ") { 0 } else if programs.starts_with("vertex ") { 1 } else { 2 };
+        families[family] += sum.ticks;
+        *stages.entry(programs.rsplit(" + ").next().unwrap_or(programs)).or_default() += sum.ticks;
+        intervals += sum.stretches;
+        pairs.push((programs, sum.ticks));
+    }
+    let heaviest = |mut items: Vec<(&str, u64)>| {
+        items.sort_unstable_by_key(|(_, t)| std::cmp::Reverse(*t));
+        items.iter().take(10).map(|(name, ticks)| format!("{name}={:.5}", ms(*ticks)))
+            .collect::<Vec<_>>().join("; ")
+    };
+    tracing::info!(target: "larp_gpu::host", queue, frames, intervals, grouped_ms = ms(grouped_ticks),
+        mesh_ms = ms(families[0]), vertex_ms = ms(families[1]), other_ms = ms(families[2]),
+        last_stage_ms = %heaviest(stages.into_iter().collect()), pairs_ms = %heaviest(pairs),
+        "ordinary graphics sample: measured totals in ms within the grouped time");
+}
+
+#[cfg(test)]
+pub(crate) fn sample_for_test(list: &HostList, what: u64, name: &'static str) {
+    ordinary(list, what, true, || (Cow::Borrowed(name), None));
+}
+
+#[cfg(test)]
+pub(crate) fn verify_ordinary_sample_for_test(list: &HostList) {
+    let m = list.zones.marks();
+    assert_eq!(m.closed, m.marks.len() + 1);
+    let mut sums = QueueSums::default();
+    // SAFETY: called after synchronous execute and before the recording is recycled.
+    let t = unsafe { std::slice::from_raw_parts(m.stamps.as_ref().unwrap().at, m.closed) };
+    sum_marks(&mut sums, &m, t);
+    let sampled = sums.sampled.values().map(|s| s.ticks).sum::<u64>();
+    let grouped = sums.names[ORDINARY].ticks;
+    assert!(sampled > 0 && sampled <= grouped);
+    assert_eq!(sums.sampled.len(), 2);
+    assert!(sums.sampled.values().all(|s| s.stretches == 1024));
+    assert_eq!(sums.names.values().map(|s| s.ticks).sum::<u64>(), t[m.closed - 1] - t[0]);
+    eprintln!("2048 GPU intervals resolved across two sampled programs, grouped ticks {grouped}, sampled {sampled}");
+}
+
+#[cfg(test)]
+pub(crate) fn family_sample_for_test(list: &HostList, counted: bool) {
+    sample_for_test(list, 0x5540, if counted {
+        "draws: mesh synthetic + pixel 3b8e20bfbc47af72 [vivi:1:plain:counted]"
+    } else {
+        "draws: mesh synthetic + pixel 3b8e20bfbc47af72 [vivi:1:plain:fixed]"
+    });
+    let mut m = list.zones.marks();
+    let at = m.marks.len().checked_sub(1).expect("enable LARP_CARD_TIMES") as u32;
+    if m.sample.is_none() {
+        m.sample = depth::force_mesh_for_test(&list.list, at);
+    }
+    assert!(m.sample.is_some(), "requires mesh pipeline statistics");
+}
+
+#[cfg(test)]
+pub(crate) fn verify_family_sample_for_test(list: &HostList, counted: bool) {
+    let m = list.zones.marks();
+    assert_eq!(m.closed, m.marks.len() + 1);
+    let mut sums = QueueSums::default();
+    // SAFETY: called only after blocking execution and before list recycling.
+    let t = unsafe { std::slice::from_raw_parts(m.stamps.as_ref().unwrap().at, m.closed) };
+    sum_marks(&mut sums, &m, t);
+    let f = &sums.family[usize::from(counted)];
+    assert_eq!((f.total.stretches, f.measured.stretches), (1, 1));
+    assert_eq!(f.total.ticks, f.measured.ticks);
+    assert_eq!(sums.sampled["draws: mesh synthetic + pixel 3b8e20bfbc47af72"].ticks, f.total.ticks);
+    assert_eq!(sums.names.values().map(|s| s.ticks).sum::<u64>(), t[m.closed - 1] - t[0]);
+    eprintln!("Synthetic mesh sample counted={counted}: MSInvocations={} MSPrimitives={} PSInvocations={}",
+        f.mesh, f.primitives, f.pixels);
+    assert!(f.mesh > 0 && f.primitives > 0 && f.pixels > 0);
+}
+
+#[test]
+fn family_buckets_split_only_sampled_stretches_and_preserve_rankings() {
+    let named = |name, sampled| Mark { scope: None, name: Cow::Borrowed(name), sampled };
+    let m = Marks { marks: vec![
+        named("draws: mesh a + pixel 3b8e20bfbc47af72 [vivi:6:plain:counted]", true),
+        named("draws: mesh a + pixel 3b8e20bfbc47af72 [vivi:1:plain:counted]", true),
+        named("draws: mesh b + pixel 3b8e20bfbc47af72 [vivi:6:quad:fixed]", true),
+        named(ORDINARY, false),
+        named("draws: mesh b + pixel 3b8e20bfbc47af72 [vivi:6:quad:fixed]", true),
+    ], ..Default::default() };
+    let mut sums = QueueSums::default();
+    sum_marks(&mut sums, &m, &[0, 3, 9, 17, 29, 31]);
+    assert_eq!(sums.names[ORDINARY].ticks, 31);
+    assert_eq!(sums.sampled.len(), 2);
+    assert_eq!(sums.sampled["draws: mesh a + pixel 3b8e20bfbc47af72"].ticks, 9);
+    assert_eq!(sums.family[5].total.ticks, 3);
+    assert_eq!(sums.plain_six[2].bins[3].ticks, 3);
+    assert_eq!(sums.family[1].total.ticks, 6);
+    assert_eq!((sums.family[6].total.stretches, sums.family[6].total.ticks), (2, 10));
+    assert_eq!(sums.family.iter().map(|s| s.total.ticks).sum::<u64>(), 19);
+    assert_eq!(sums.family.iter().map(|s| s.measured.stretches).sum::<u64>(), 0);
+    assert_eq!(family_bucket("draws: M [mesh a] + P [pixel 3b8e20bfbc47af72] [vivi:6:quad:counted]").unwrap().1, 7);
+    assert!(family_bucket("draws: mesh a + pixel other [vivi:6:plain:fixed]").is_none());
+    assert!(family_bucket("draws: mesh a + pixel 3b8e20bfbc47af72 [vivi:2:plain:fixed]").is_none());
+    assert!(family_bucket("draws: vertex a + pixel 3b8e20bfbc47af72 [vivi:1:plain:counted]").is_none());
+    let mut f = FamilyCost::default();
+    f.record(3, None);
+    f.record(4, Some(depth::MeshStats {
+        MSInvocations: 10, MSPrimitives: 11, PSInvocations: 123, ..Default::default()
+    }));
+    assert_eq!((f.measured.stretches, f.measured.ticks, f.total.ticks), (1, 4, 7));
+    assert_eq!((f.mesh, f.primitives, f.pixels), (10, 11, 123));
+}
+
+#[test]
+fn ordinary_samples_partition_the_group_without_inflating_the_queue() {
+    let named = |name, sampled| Mark { scope: None, name: Cow::Borrowed(name), sampled };
+    let mut m = Marks { marks: vec![
+        named("draws: mesh a + pixel x", true), named("draws: vertex b + pixel x", true),
+        named("draws: mesh a + pixel x", true), named("depth", false),
+        named("draws: vertex b + pixel x", true), named("dispatch", false),
+    ], depth: vec![(3, DepthStart::Larger.into())], ..Default::default() };
+    m.marks[2].scope = Some("second");
+    let mut s = QueueSums::default();
+    sum_marks(&mut s, &m, &[0, 5, 12, 15, 19, 21, 27, 999]);
+    assert_eq!(s.names.values().map(|v| v.ticks).sum::<u64>(), 27);
+    assert_eq!(s.names[ORDINARY].ticks, 17);
+    assert_eq!(s.names[ORDINARY].stretches, 3);
+    assert_eq!(s.names[ORDINARY].longest, 12);
+    assert_eq!(s.sampled["draws: mesh a + pixel x"].ticks, 8);
+    assert_eq!(s.sampled["draws: vertex b + pixel x"].ticks, 9);
+    assert_eq!(s.depth[DepthStart::Larger as usize].ticks, 4);
+    let picked = (1..65537).filter(|&id| sample_recording(id)).count();
+    assert!((3700..4500).contains(&picked), "{picked}");
+}
+
+#[test]
+fn depth_start_uses_only_named_intervals_without_adding_queue_time_or_probe() {
+    let mark = |name: &'static str| Mark { sampled: false, scope: None, name: Cow::Borrowed(name) };
+    let marks = Marks {
+        marks: vec![mark("other"), mark("depth"), mark("depth"), mark("other"), mark("depth")],
+        depth: vec![(1, DepthStart::Larger.into()), (2, DepthStart::Empty.into()), (4, DepthStart::Larger.into())],
+        ..Default::default()
+    };
+    let mut sums = QueueSums::default();
+    // Last stamp is the probe. A zero-duration stretch still counts.
+    sum_marks(&mut sums, &marks, &[0, 3, 12, 12, 17, 27, 90]);
+    let large = sums.depth[DepthStart::Larger as usize];
+    assert_eq!((large.ticks, large.stretches, large.longest), (19, 2, 10));
+    assert_eq!(sums.depth[DepthStart::Empty as usize].stretches, 1);
+    assert_eq!(sums.names.len(), 2);
+    assert_eq!(sums.names["other"].ticks, 8);
+    assert_eq!(sums.names["depth"].ticks, 19);
+    assert_eq!(sums.names.values().map(|s| s.ticks).sum::<u64>(), 27);
 }
 
 /// The name of the time on a queue between its lists ([`between`]).
@@ -879,11 +1310,15 @@ struct Gaps {
 }
 
 impl Sum {
+    fn record(&mut self, ticks: u64) {
+        self.stretches += 1;
+        self.ticks += ticks;
+        self.longest = self.longest.max(ticks);
+    }
+
     fn add(&mut self, ticks: u64) {
         if ticks > 0 {
-            self.stretches += 1;
-            self.ticks += ticks;
-            self.longest = self.longest.max(ticks);
+            self.record(ticks);
         }
     }
 }
@@ -989,13 +1424,29 @@ pub(crate) fn report() {
             .map(|(_, hz)| hz)
             .filter(|&hz| hz != 0);
         let gaps = between(queue, hz.map_or(0, |hz| (hz * SENT_LATE_MS).div_ceil(1000)));
-        let Some(sums) = SUMS[queue].lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        if let Some(freq) = hz { REPORT_HZ[queue].store(freq, Ordering::Relaxed); }
+        let Some(QueueSums { names: sums, depth, depth_detail, sampled, family, plain_six }) = SUMS[queue].lock().unwrap_or_else(|e| e.into_inner()).take() else {
             continue;
         };
         let Some(hz) = hz else {
             continue;
         };
         let ms = |ticks: u64| ticks as f64 * 1e3 / hz as f64;
+        report_sampled(queue, frames, &ms, sums.get(ORDINARY).map_or(0, |s| s.ticks), sampled);
+        for (partner, cost) in PARTNERS.iter().zip(&plain_six) {
+            cost.report(queue, &ms, partner);
+        }
+        for (bucket, cost) in FAMILY_BUCKETS.iter().zip(&family) {
+            cost.report(queue, frames, &ms, bucket);
+        }
+        if depth.iter().any(|s| s.stretches != 0) {
+            depth_detail.report(queue, frames, &ms, &sums);
+            let times = depth.map(|s| ms(s.ticks) / frames);
+            let counts = depth.map(|s| s.stretches as f64 / frames);
+            tracing::info!(target: "larp_gpu::host", queue, frames,
+                ms_per_frame = ?times, stretches_per_frame = ?counts,
+                "depth pass: initial clip area in pixels [unknown, empty, <=262144, <=1048576, <=4194304, larger]");
+        }
         queues[queue] = (sums.values().map(|s| ms(s.ticks)).sum::<f64>() / frames, sums.len());
         let tag = ["", " (compute queue)"][queue];
         for (name, s) in &sums {
@@ -1097,17 +1548,28 @@ const DRAWS: &str = "draws: ";
 
 /// What a pipeline's work goes under: its programs, each by [`program`]
 /// and joined by " + ". Made once per pipeline and kept.
-pub(crate) fn pipeline(p: &crate::pipeline::host::HostPipeline) -> Cow<'static, str> {
-    Cow::Borrowed(p.card_name.get_or_init(|| {
+pub(crate) fn pipeline(p: &crate::pipeline::host::HostPipeline, first_compute: impl FnOnce()) -> Cow<'static, str> {
+    let mut observe = false;
+    let &name = p.card_name.get_or_init(|| {
+        observe = p.compute;
         let programs: Vec<Cow<'static, str>> = p.stages.iter().map(|s| program(s.shader.stage, &s.shader.hash)).collect();
         let text = match (p.compute, programs.is_empty()) {
             (true, true) => "dispatches".to_owned(),
             (true, false) => programs.join(" + "),
             (false, true) => "draws".to_owned(),
-            (false, false) => format!("{DRAWS}{}", programs.join(" + ")),
+            (false, false) => {
+                let suffix = if focused() { p.family_label } else { "" };
+                format!("{DRAWS}{}{suffix}", programs.join(" + "))
+            },
         };
         Box::leak(text.into_boxed_str())
-    }))
+    });
+    // A descriptor read can wait for a concurrent writer. Finish publishing
+    // the name before observing the first bind, outside both zone locks.
+    if observe {
+        first_compute();
+    }
+    Cow::Borrowed(name)
 }
 
 /// A program's name in a mark: the name the names file gives its hash
@@ -1265,7 +1727,7 @@ mod owner_landed_tests {
     /// The sum under `name` on the graphics queue, if a list landed one.
     fn summed(name: &str) -> Option<Sum> {
         let sums = SUMS[crate::queues::GRAPHICS].lock().unwrap();
-        sums.as_ref().and_then(|sums| sums.get(name).copied())
+        sums.as_ref().and_then(|sums| sums.names.get(name).copied())
     }
 
     /// With a D3D12 device and the sums on (the switch is read once, so it
@@ -1376,5 +1838,29 @@ mod owner_landed_tests {
         for name in [REFUSED, UNSENT, UNLANDED] {
             assert!(summed(name).is_none(), "{name}");
         }
+
+        // A full-size list with a sampled interval ending first at a
+        // boundary, then at close. Copies perform no vertex or pixel work.
+        let zones = OnList::default();
+        for value in 4..=5 {
+            open();
+            zones.reset();
+            let area = if value == 4 { DepthStart::Larger } else { DepthStart::UpTo2048Sq };
+            marked(&list, &zones, 1, None, Cow::Borrowed("test depth"), Some(area.into()), false);
+            // Ensure deterministic coverage when a prior test advanced either cadence.
+            depth::force_sample_for_test(&list, &zones);
+            copies();
+            if value == 4 {
+                marked(&list, &zones, 3, None, Cow::Borrowed("after depth: barrier"), None, false);
+            }
+            close_on(&list, &zones);
+            run(value);
+            landed_on(crate::queues::GRAPHICS, &zones, sent_at());
+            let sums = SUMS[crate::queues::GRAPHICS].lock().unwrap();
+            depth::verify_copy_probe(&sums.as_ref().unwrap().depth_detail, value - 3);
+        }
+        zones.reset();
+        assert!(zones.marks().sample.is_none());
+        eprintln!("Depth statistics matched two copy-only intervals after fence completion");
     }
 }

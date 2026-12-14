@@ -101,29 +101,25 @@ const POLL_EVERY_MS: u64 = 50;
 
 /// The next size: small, medium, off, and small again.
 pub fn toggle() {
-    toggles();
     // Under the sampler's lock, so that a panel being made as it is hidden
     // is not shown after.
     let _sampler = sampler::lock();
+    toggles();
     let now = Size::of(TOGGLES.fetch_add(1, Ordering::AcqRel).wrapping_add(1));
-    if now == Size::Off {
-        super::hide_corner();
-    }
     super::painted::sized(now);
 }
 
 /// Shows the panel at `size` from now on (the settings menu): as F9 would after enough presses.
 pub fn set_size(size: Size) {
-    let t = toggles();
     let _sampler = sampler::lock();
+    // F9 and F10 may arrive on different threads. Compute the change
+    // from the value that won the lock, never from a stale earlier read.
+    let t = toggles();
     let ahead = (size as u32 + 3 - t % 3) % 3;
     if ahead == 0 {
         return;
     }
     TOGGLES.store(t + ahead, Ordering::Release);
-    if size == Size::Off {
-        super::hide_corner();
-    }
     super::painted::sized(size);
 }
 

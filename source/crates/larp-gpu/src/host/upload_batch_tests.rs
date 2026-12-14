@@ -252,9 +252,26 @@ fn texture_pool_reuses_only_idle_pages_and_readback_matches_every_byte() {
         }
         assert_ne!(addresses[0], addresses[1]);
         assert!(cuts.iter().all(|(p, _)| p.resource.as_raw() as usize == addresses[slot]));
-        let copies: Vec<_> = cuts.iter().map(|(p, offset)| CopyRef {
+        // With both mappings pinned, force a saturated worker to copy
+        // a footprint with 252 bytes of trailing row padding omitted.
+        // Use a new pattern so stale readback cannot pass.
+        const TAIL: usize = (64 << 10) - 252;
+        let rescue = (number == 8).then(|| {
+            let bytes = &mut expected[SIZE - TAIL..];
+            for b in bytes.iter_mut() {
+                *b ^= 0xa5;
+            }
+            crate::texevents::saturated_upload_for_test(bytes)
+        });
+        let mut copies: Vec<_> = cuts.iter().map(|(p, offset)| CopyRef {
             class: CopyClass::Pieces, from: &p.resource, offset: *offset, to: &read, at: *offset, len: CUT as u64,
         }).collect();
+        if let Some(page) = &rescue {
+            copies.last_mut().unwrap().len -= TAIL as u64;
+            copies.push(CopyRef {
+                class: CopyClass::Pieces, from: &page.resource, offset: 0, to: &read, at: (SIZE - TAIL) as u64, len: TAIL as u64,
+            });
+        }
         let target = gpu.copy_sent.load(Ordering::Acquire) + 1;
         gpu.send_upload_batch(number, &copies);
         let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -267,7 +284,7 @@ fn texture_pool_reuses_only_idle_pages_and_readback_matches_every_byte() {
             assert!(std::time::Instant::now() < until, "texture pool copy did not land");
             std::thread::yield_now();
         }
-        // SAFETY: all four writes landed, the mapped readback covers SIZE
+        // SAFETY: all batch writes landed, the mapped readback covers SIZE
         // and the comparison completes before unmapping.
         let mismatch = unsafe {
             let mut data = std::ptr::null_mut();
@@ -286,7 +303,7 @@ fn texture_pool_reuses_only_idle_pages_and_readback_matches_every_byte() {
     let (own, offset, _) = crate::texevents::upload_memory((CUT + 512) as u64).unwrap();
     assert_eq!((offset, own.bytes), (0, CUT + 512));
     crate::texevents::upload_line();
-    eprintln!("{} bytes verified, 2 distinct texture arenas, 6 reuses and dedicated fallback", 8 * SIZE);
+    eprintln!("{} bytes verified, 2 distinct texture arenas, 6 reuses and saturated 65284-byte readback in 65536 bytes", 8 * SIZE);
 }
 
 #[test]
@@ -344,13 +361,12 @@ fn early_mips_stay_in_existing_blocks_and_ordered_copies_read_back() {
     let first = place(0).expect("normal retry").0;
     assert!(place(1).is_none(), "limit was ignored with an existing block");
     let before = crate::texheap::bytes().unwrap()[0];
-    let mut textures = vec![first];
-    for _ in 1..32 {
-        let (resource, bytes) = place(1 << 20).expect("space in an existing block");
-        assert!(bytes <= 1 << 20);
-        textures.push(resource);
-    }
+    let mut textures = crate::texevents::check_early_placements(place);
+    // Keep the seed alive through the growth check and verify the ordered
+    // copies against 32 worker placements, including the priority range.
     assert_eq!(crate::texheap::bytes().unwrap()[0], before);
+    drop(textures.drain(..textures.len() - 32));
+    drop(first);
     const TILE: usize = 64 * 256;
     const SIZE: usize = TILE * 16;
     let (upload, offset, mapped) = crate::texevents::upload_memory(SIZE as u64).unwrap();

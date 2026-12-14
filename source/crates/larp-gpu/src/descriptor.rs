@@ -11,6 +11,8 @@ use crate::object::{self, DESCRIPTOR_HEAP, E_INVALIDARG, HRESULT, Iid, Object, T
 use crate::resource::{Memory, PAGEABLE_IIDS};
 
 pub(crate) mod host;
+mod mirror_timing;
+pub(crate) use mirror_timing::{MirrorStats, mirror_events};
 #[cfg(test)]
 mod read_tests;
 pub(crate) mod stage;
@@ -200,6 +202,10 @@ fn shader_slot<'a>(handle: u64) -> Option<(&'a Heap, u32)> {
 /// Makes the host descriptor for what the title wrote at `handle`, if it
 /// is in a shader-visible heap.
 fn mirror(handle: u64, by: host::By) {
+    mirror_with(handle, by, None);
+}
+
+fn mirror_with(handle: u64, by: host::By, timing: Option<&mut mirror_timing::Timing>) {
     let Some((heap, index)) = shader_slot(handle) else {
         return;
     };
@@ -208,7 +214,7 @@ fn mirror(handle: u64, by: host::By) {
     // over the waiting writes is not taken.
     if let Some(host) = heap.host.get() {
         if let Some(host) = host {
-            host.mirror_by(index, handle, by);
+            let _ = host.make_from(index, handle, by, false, timing);
         }
         return;
     }
@@ -218,7 +224,7 @@ fn mirror(handle: u64, by: host::By) {
         Some(host) => {
             drop(pending);
             if let Some(host) = host {
-                host.mirror_by(index, handle, by);
+                let _ = host.make_from(index, handle, by, false, timing);
             }
         }
     }
@@ -1361,6 +1367,10 @@ const READ_SPINS: u32 = 2048;
 /// generation; 8: a view's whole record), never parts of two writes
 /// ([`Stripe`]).
 pub(crate) fn read_record<const N: usize>(handle: u64) -> [u32; N] {
+    read_record_with(handle, None)
+}
+
+fn read_record_with<const N: usize>(handle: u64, mut timing: Option<&mut mirror_timing::Timing>) -> [u32; N] {
     #[cfg(test)]
     use read_tests::{read_words, sleep, spin_loop};
     #[cfg(not(test))]
@@ -1393,6 +1403,8 @@ pub(crate) fn read_record<const N: usize>(handle: u64) -> [u32; N] {
         if spins_left > 0 {
             spins_left -= 1;
             spin_loop();
+        } else if let Some(t) = timing.as_deref_mut() {
+            t.backoff(|| sleep(std::time::Duration::from_millis(1)));
         } else {
             sleep(std::time::Duration::from_millis(1));
         }

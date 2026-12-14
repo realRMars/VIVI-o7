@@ -59,6 +59,7 @@ use windows::Win32::Graphics::Direct3D12::ID3D12Resource;
 use crate::host::{CopyClass, CopyRef};
 use crate::shadow::Shadow;
 use crate::staging::{Made, Piece, Staging, Want};
+use crate::submitzones::slow::{Part, TextureClock};
 
 /// What the title's announcement was (for the counts only).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,8 +193,8 @@ pub(crate) struct Queued {
     pub(crate) arena: Option<usize>,
     pub(crate) at: u64,
     pub(crate) len: u64,
-    /// Number of [`Staging`] arena cuts coalesced into this copy, so
-    /// [`Staging::taken`] decrements `waiting` once per cut.
+    /// Cuts merged into this copy, bounded by [`can_coalesce_span`].
+    /// The arena already counts all cuts, including the merged ones.
     pieces: u32,
 }
 
@@ -292,7 +293,8 @@ static QUEUED: AtomicBool = AtomicBool::new(false);
 /// dropped before the card buffer was made and their bytes; reads of title
 /// memory that faulted and went through the kernel; microseconds the
 /// feed's lock was held by announcements.
-static COUNTS: [AtomicU64; 2 * EVENTS + 6] = [const { AtomicU64::new(0) }; 2 * EVENTS + 6];
+type Counters = [AtomicU64; 2 * EVENTS + 6];
+static COUNTS: Counters = [const { AtomicU64::new(0) }; 2 * EVENTS + 6];
 const REFUSED: usize = 2 * EVENTS;
 const DROPPED: usize = 2 * EVENTS + 2;
 const FAULTED: usize = 2 * EVENTS + 4;
@@ -300,6 +302,14 @@ const HELD_US: usize = 2 * EVENTS + 5;
 
 fn count(at: usize, n: u64) {
     COUNTS[at].fetch_add(n, Ordering::Relaxed);
+}
+
+#[inline]
+fn count_range(counters: Option<&Counters>, at: usize, bytes: usize) {
+    if let Some(c) = counters {
+        c[at].fetch_add(1, Ordering::Relaxed);
+        c[at + 1].fetch_add(bytes as u64, Ordering::Relaxed);
+    }
 }
 
 /// Upload buffers made for the feed since the start: arenas, buffers of
@@ -645,16 +655,20 @@ pub fn written(address: usize, len: usize, event: Event) {
     // range there.
     let mut at = address;
     let mut made: Option<Made> = None;
+    // Only the DEBUG event in line() consumes these counts. Check once
+    // outside the lock, including for retries. An INFO-only run can feed
+    // thousands of ranges per frame without timing each lock or updating
+    // shared counters. The model and the INFO copy-spacing report are separate.
+    let counters = tracing::event_enabled!(tracing::Level::DEBUG, message).then_some(&COUNTS);
     // Whether this announcement is counted among those refused in part.
     let mut refused = false;
     loop {
         let mut feed = feed();
-        let held = std::time::Instant::now();
+        let held = counters.map(|_| std::time::Instant::now());
         let Some(heap) = &feed.heap else {
             drop(feed);
             drop(made);
-            count(DROPPED, 1);
-            count(DROPPED + 1, len as u64);
+            count_range(counters, DROPPED, len);
             return;
         };
         let (start, from, to) = (heap.start, at.max(heap.start), end.min(heap.end));
@@ -667,8 +681,7 @@ pub fn written(address: usize, len: usize, event: Event) {
                 match feed.queue(start, a, b, &mut made) {
                     Ok(()) => {
                         kept += b - a;
-                        count(2 * event as usize, 1);
-                        count(2 * event as usize + 1, (b - a) as u64);
+                        count_range(counters, 2 * event as usize, b - a);
                         // With the check: the differing runs this covers are stated.
                         #[cfg(feature = "diagnostics")]
                         if let Feed { follow, model: Some(model), .. } = &mut *feed {
@@ -683,7 +696,7 @@ pub fn written(address: usize, len: usize, event: Event) {
             }
             // The card's own bytes passed over in this section.
             let passed = wanted.as_ref().map_or(to, |w| w.1) - from;
-            if kept < passed {
+            if counters.is_some() && kept < passed {
                 if !refused {
                     count(REFUSED, 1);
                     refused = true;
@@ -692,7 +705,9 @@ pub fn written(address: usize, len: usize, event: Event) {
             }
         }
         drop(feed);
-        count(HELD_US, held.elapsed().as_micros() as u64);
+        if let Some(held) = held {
+            count(HELD_US, held.elapsed().as_micros() as u64);
+        }
         // Made for a range that came out otherwise: dropped unlocked.
         drop(made.take());
         let Some((want, a)) = wanted else { return };
@@ -1752,35 +1767,56 @@ pub(crate) fn queued() -> bool {
     QUEUED.load(Ordering::Acquire)
 }
 
-/// Invokes `on_taken(arena)` once per original staging cut represented by
-/// `queued` (accounting for coalesced [`Queued::pieces`]).
+/// Reference count by queue order for the coalescing tests. Production
+/// drains the whole feed and never walks the copies for accounting.
+#[cfg(test)]
 fn take_queued_pieces<T>(
     queued: &[T],
     mut arena_and_pieces: impl FnMut(&T) -> (Option<usize>, u32),
-    mut on_taken: impl FnMut(Option<usize>),
+    mut on_taken: impl FnMut(usize, u64),
 ) {
+    let mut current = None;
+    let mut count = 0u64;
     for q in queued {
         let (arena, pieces) = arena_and_pieces(q);
-        for _ in 0..pieces {
-            on_taken(arena);
+        if pieces == 0 {
+            continue;
         }
+        if current != arena {
+            if let Some(i) = current {
+                on_taken(i, count);
+            }
+            current = arena;
+            count = 0;
+        }
+        count = count.saturating_add(u64::from(pieces));
+    }
+    if let Some(i) = current {
+        on_taken(i, count);
     }
 }
 
 /// Drains queued fed-heap copies for submission `number` so `Host::submit`
 /// can batch them with disjoint `small_send` copies in one `copy_send` call.
 pub(crate) fn take_for_send(number: u64) -> Option<(Vec<Queued>, ID3D12Resource)> {
-    let (queued, buffer) = {
+    let mut clock = TextureClock::start();
+    let batch = {
         let mut feed = feed();
+        clock.finish(Part::FeedLock);
         QUEUED.store(false, Ordering::Release);
         if feed.queued.is_empty() {
-            return None;
+            None
+        } else {
+            let queued = std::mem::take(&mut feed.queued);
+            // Feed::queue cuts and enqueues under this same lock. We took
+            // the entire queue, so every pending arena cut belongs to this
+            // submission. Standalone buffers still retire after the copy.
+            feed.staging.taken_full_feed(number);
+            feed.heap.as_ref().map(|heap| (queued, heap.shadow.buffer.clone()))
         }
-        let queued = std::mem::take(&mut feed.queued);
-        take_queued_pieces(&queued, |q| (q.arena, q.pieces), |arena| feed.staging.taken(arena, number));
-        let heap = feed.heap.as_ref()?;
-        (queued, heap.shadow.buffer.clone())
     };
+    clock.finish(Part::FeedDrain);
+    let (queued, buffer) = batch?;
     // Sorting this batch a second time only feeds the heapfeed INFO line.
     if crate::cardzones::times() && tracing::enabled!(tracing::Level::INFO) {
         lie(&queued);
@@ -1793,20 +1829,7 @@ pub(crate) fn take_for_send(number: u64) -> Option<(Vec<Queued>, ID3D12Resource)
 /// pieces taken by `number`. The submission's queue goes behind them where
 /// its lists are sent (`Host::behind_copies`).
 pub(crate) fn send(host: &crate::host::Host, number: u64) {
-    let (queued, buffer) = {
-        let mut feed = feed();
-        QUEUED.store(false, Ordering::Release);
-        if feed.queued.is_empty() {
-            return;
-        }
-        let queued = std::mem::take(&mut feed.queued);
-        take_queued_pieces(&queued, |q| (q.arena, q.pieces), |arena| feed.staging.taken(arena, number));
-        let Some(heap) = &feed.heap else { return };
-        (queued, heap.shadow.buffer.clone())
-    };
-    if crate::cardzones::times() && tracing::enabled!(tracing::Level::INFO) {
-        lie(&queued);
-    }
+    let Some((queued, buffer)) = take_for_send(number) else { return };
     // Borrow both destination (`&buffer`) and source (`&q.buffer`) via `CopyRef`
     // so `copy_send_refs` performs zero per-copy COM AddRef/Release traffic.
     let copies: Vec<CopyRef<'_>> = queued
@@ -1833,6 +1856,23 @@ pub(crate) fn send(host: &crate::host::Host, number: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn debug_ranges_keep_each_events_count_and_bytes_separate() {
+        let counts: Counters = std::array::from_fn(|_| AtomicU64::new(0));
+        let write = 2 * Event::WriteBack as usize;
+        let layer = 2 * Event::Layer as usize;
+        count_range(None, write, 4096);
+        count_range(Some(&counts), write, 92);
+        count_range(Some(&counts), write, 48);
+        count_range(Some(&counts), layer, 16);
+        count_range(Some(&counts), DROPPED, 512);
+        let mut expected = [0; 2 * EVENTS + 6];
+        expected[write..write + 2].copy_from_slice(&[2, 140]);
+        expected[layer..layer + 2].copy_from_slice(&[1, 16]);
+        expected[DROPPED..DROPPED + 2].copy_from_slice(&[1, 512]);
+        assert_eq!(counts.map(AtomicU64::into_inner), expected);
+    }
 
     fn old_outside(from: usize, to: usize, skip: &[(usize, usize)]) -> Vec<(usize, usize)> {
         let mut out = Vec::new();
@@ -1946,9 +1986,8 @@ mod tests {
 
     #[test]
     fn staging_taken_decremented_once_per_coalesced_cut() {
-        // Mirrors `Staging::cut_current` (+1 waiting per cut) and `Staging::taken`
-        // (-1 waiting per call) across 2 arenas plus standalone (`arena: None`) cuts,
-        // exercising the exact `take_queued_pieces` drain helper used by `take_for_send` and `send`.
+        // Every original cut must be counted even when copies are merged.
+        // Standalone buffers pass through for retirement without touching an arena.
         struct Entry {
             arena: Option<usize>,
             offset: u64,
@@ -2010,23 +2049,47 @@ mod tests {
         assert_eq!(queued[3].pieces, 1);
         assert_eq!(waiting, [5, 6]);
 
-        let mut taken_per_arena = [0u32; 2];
-        let mut taken_none = 0u32;
+        let mut taken = Vec::new();
         take_queued_pieces(
             &queued,
             |e| (e.arena, e.pieces),
-            |arena| match arena {
-                Some(i) => {
-                    assert!(waiting[i] > 0, "Staging::taken underflow on arena {i}");
-                    waiting[i] -= 1;
-                    taken_per_arena[i] += 1;
-                }
-                None => taken_none += 1,
+            |i, count| {
+                waiting[i] = waiting[i].checked_sub(u32::try_from(count).unwrap()).unwrap();
+                taken.push((i, count));
             },
         );
         assert_eq!(waiting, [0, 0]);
-        assert_eq!(taken_per_arena, cuts_per_arena);
-        assert_eq!(taken_none, standalone_cuts);
+        assert_eq!(taken, [(0, u64::from(cuts_per_arena[0])), (1, u64::from(cuts_per_arena[1]))]);
+        assert_eq!(queued.iter().filter(|e| e.arena.is_none()).count(), standalone_cuts as usize);
+    }
+
+    #[test]
+    fn arena_runs_preserve_queue_order_and_wide_counts() {
+        let queue = [
+            (Some(2), u32::MAX),
+            (Some(2), 3),
+            (None, 1),
+            (Some(2), 4),
+            (Some(1), 1),
+            (Some(1), 6),
+            (Some(2), 2),
+            (Some(0), 0),
+        ];
+        let mut seen = Vec::new();
+        let mut taken = Vec::new();
+        take_queued_pieces(
+            &queue,
+            |entry| {
+                seen.push(*entry);
+                *entry
+            },
+            |i, count| taken.push((i, count)),
+        );
+        assert_eq!(seen, queue);
+        assert_eq!(taken, [(2, u64::from(u32::MAX) + 3), (2, 4), (1, 7), (2, 2)]);
+        for empty in [&queue[..0], &queue[2..3], &queue[7..]] {
+            take_queued_pieces(empty, |entry| *entry, |_, _| panic!("no arena cuts"));
+        }
     }
 
     #[test]

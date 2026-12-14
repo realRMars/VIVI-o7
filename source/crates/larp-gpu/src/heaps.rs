@@ -125,6 +125,11 @@ impl Free {
 
     /// The first free piece at least `len` long: its offset and length.
     fn fit(&self, len: u64) -> Option<(u64, u64)> {
+        // A fragmented heap can have many small holes. Its running sum
+        // rules out impossible requests before the first-fit walk.
+        if self.bytes < len {
+            return None;
+        }
         self.pieces
             .iter()
             .find(|&(_, &n)| n >= len)
@@ -188,6 +193,13 @@ fn pools() -> std::sync::MutexGuard<'static, [Pool; 4]> {
     POOLS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Ordinary buffers have no timers. Only a texture staging miss with
+/// existing card timing enabled pays for the individual driver clocks.
+struct Placement<'a> {
+    grow: bool,
+    timing: Option<&'a mut crate::texevents::UploadTiming>,
+}
+
 /// A piece of `len` bytes of a heap of `kind`: the heap, its number and the
 /// offset. Taken from the fullest heap with a free piece that long (module
 /// comment, "Heaps go back"), first fit within it. A heap is made when none
@@ -202,7 +214,8 @@ fn pools() -> std::sync::MutexGuard<'static, [Pool; 4]> {
 /// releases it before. Two takes short of room at once make a heap each; one
 /// that empties goes by the rule for empty heaps, as any other.
 #[track_caller]
-fn take(device: &ID3D12Device, kind: Kind, len: u64, grow_pool: bool) -> Option<(ID3D12Heap, usize, u64)> {
+fn take(device: &ID3D12Device, kind: Kind, len: u64, policy: &mut Placement<'_>) -> Option<(ID3D12Heap, usize, u64)> {
+    let lookup = policy.timing.as_ref().map(|_| std::time::Instant::now());
     {
         let mut pools = pools();
         let pool = &mut pools[kind as usize];
@@ -216,13 +229,16 @@ fn take(device: &ID3D12Device, kind: Kind, len: u64, grow_pool: bool) -> Option<
                 Some((h.free.bytes, i, at, n))
             })
             .min_by_key(|&(free, ..)| free);
+        if let (Some(start), Some(t)) = (lookup, policy.timing.as_deref_mut()) {
+            t.lookup_us = start.elapsed().as_micros() as u64;
+        }
         if let Some((_, i, at, n)) = fullest
             && let Some(h) = pool.heaps[i].as_mut()
         {
             h.free.take(at, n, len);
             return Some((h.heap.clone(), i, at));
         }
-        if !grow_pool || pool.refused {
+        if !policy.grow || pool.refused {
             return None;
         }
     }
@@ -243,8 +259,12 @@ fn take(device: &ID3D12Device, kind: Kind, len: u64, grow_pool: bool) -> Option<
         Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
     };
     let mut heap: Option<ID3D12Heap> = None;
+    let growth = policy.timing.as_ref().map(|_| std::time::Instant::now());
     // SAFETY: plain creation.
     let made = unsafe { device.CreateHeap(&desc, &mut heap) };
+    if let (Some(start), Some(t)) = (growth, policy.timing.as_deref_mut()) {
+        t.grow_us = Some(start.elapsed().as_micros() as u64);
+    }
     let Some(heap) = made.ok().and(heap) else {
         let mut pools = pools();
         let pool = &mut pools[kind as usize];
@@ -387,7 +407,24 @@ pub(crate) fn buffer(
     state: D3D12_RESOURCE_STATES,
     flags: D3D12_RESOURCE_FLAGS,
 ) -> Option<ID3D12Resource> {
-    place_buffer(device, kind, pool, size, state, flags, true)
+    place_buffer(device, kind, pool, size, state, flags, Placement { grow: true, timing: None })
+}
+
+/// A contending cut can reuse a free placement but never grow a 128 MiB
+/// heap. On a miss the caller commits just the requested upload buffer.
+#[track_caller]
+pub(crate) fn texture_upload(
+    device: &ID3D12Device, size: u64, bounded: bool, timing: Option<&mut crate::texevents::UploadTiming>,
+) -> Option<ID3D12Resource> {
+    place_buffer(
+        device,
+        Kind::Upload,
+        crate::hostmem::Pool::Upload,
+        size,
+        D3D12_RESOURCE_STATE_GENERIC_READ,
+        D3D12_RESOURCE_FLAG_NONE,
+        Placement { grow: !bounded, timing },
+    )
 }
 
 /// A temporary on-card buffer for copies that fully write the bytes they
@@ -403,7 +440,7 @@ pub(crate) fn transient_copy_buffer(host: &crate::host::Host, size: u64) -> Opti
         size,
         D3D12_RESOURCE_STATE_COMMON,
         D3D12_RESOURCE_FLAG_NONE,
-        false,
+        Placement { grow: false, timing: None },
     )
     .or_else(|| host.uav_buffer(pool, size))
 }
@@ -416,10 +453,10 @@ fn place_buffer(
     size: u64,
     state: D3D12_RESOURCE_STATES,
     flags: D3D12_RESOURCE_FLAGS,
-    grow_pool: bool,
+    mut policy: Placement<'_>,
 ) -> Option<ID3D12Resource> {
     let len = piece_len(size)?;
-    let (heap, number, at) = take(device, kind, len, grow_pool)?;
+    let (heap, number, at) = take(device, kind, len, &mut policy)?;
     let desc = D3D12_RESOURCE_DESC {
         Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
         Width: size.max(1),
@@ -432,8 +469,12 @@ fn place_buffer(
         ..Default::default()
     };
     let mut made: Option<ID3D12Resource> = None;
+    let start = policy.timing.as_ref().map(|_| std::time::Instant::now());
     // SAFETY: a heap of ours and a piece of it nothing else lies in.
     let placed = unsafe { device.CreatePlacedResource(&heap, at, &desc, state, None, &mut made) };
+    if let (Some(start), Some(t)) = (start, policy.timing) {
+        t.resource_us = Some(start.elapsed().as_micros() as u64);
+    }
     let Some(buffer) = placed.as_ref().ok().and(made) else {
         give(kind as usize, number, at, len);
         static SAID: std::sync::Once = std::sync::Once::new();
@@ -522,7 +563,7 @@ pub(crate) fn tiles(device: &ID3D12Device, kind: Kind, pool: crate::hostmem::Poo
     if len == 0 || !len.is_multiple_of(STEP) || len > MOST {
         return None;
     }
-    let (heap, number, at) = take(device, kind, len, true)?;
+    let (heap, number, at) = take(device, kind, len, &mut Placement { grow: true, timing: None })?;
     crate::hostmem::piece(pool, kind.place(), len);
     Some(Tiles { heap, number, at, len, kind, pool })
 }
@@ -566,6 +607,20 @@ mod tests {
         free.give_back(0, MOST);
         assert!(free.empty(MOST));
         assert_eq!(free.pieces.iter().collect::<Vec<_>>(), [(&0, &MOST)]);
+    }
+
+    #[test]
+    fn fragmented_heap_keeps_first_fit_at_the_free_byte_boundary() {
+        let mut free = Free::first_taken(8 * STEP, 8 * STEP);
+        free.give_back(STEP, STEP);
+        free.give_back(5 * STEP, STEP);
+        assert_eq!(free.fit(3 * STEP), None);
+        assert_eq!(free.fit(2 * STEP), None);
+        assert_eq!(free.fit(STEP), Some((STEP, STEP)));
+        free.give_back(2 * STEP, STEP);
+        assert_eq!(free.fit(2 * STEP), Some((STEP, 2 * STEP)));
+        free.take(STEP, 2 * STEP, 2 * STEP);
+        assert_eq!(free.fit(STEP), Some((5 * STEP, STEP)));
     }
 
     #[test]

@@ -1,0 +1,39 @@
+# VIVI o7 · Windows x64 · 1.3.0
+
+**Start with VIVI-o7-Setup.exe.** The update ZIP feeds the updater. The source archives feed developers. Neither feeds the potato.
+
+## What to bring
+
+- A current 64-bit Windows PC, .NET Framework 4.8, a modern DirectX 12 GPU with enhanced barriers, mesh shaders and hardware ray tracing, and a current driver. The measured configuration is in the [results](https://github.com/realRMars/VIVI-o7/blob/v1.3.0/FINDINGS.md). Other hardware can behave differently.
+- PowerShell 7.2 or later installed for x64 in Program Files. The wizard offers **Install PowerShell 7** and **Visual C++ x64**. If Windows Package Manager is unavailable, use [Microsoft’s x64 MSI](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows). Finish the Microsoft installer and press **Check again**.
+- Your own complete, compatible, unpacked files on a local drive. Locate the original x64 executable beside `MicrosoftGame.config`. Leave the manifest and data folders together. This build supports a specific layout. Selecting an arbitrary program will fail. No commercial content, access keys or saves come with VIVI.
+- Roughly 850 MiB free for installation and several extra GiB on your Windows profile drive. Shader caches, backups and reports grow over time. Use only files you have permission to use.
+
+## From download to Play
+
+1. Run **VIVI-o7-Setup.exe**. Check the prerequisites. The installer itself has no Windows publisher certificate. Compare its SHA-256 with the release checksums before opening. Leave security protections enabled.
+2. In **Support files**, choose **Download** for the verified [LarpCity v1.3.1 Windows FULL archive](https://github.com/larpcity/larp/releases/tag/v1.3.1) or **Choose ZIP** for an existing `larp-v1.3.1-windows-FULL.zip`. **Choose bin folder** accepts the matching unpacked bin folder. Setup verifies and copies eleven support libraries. Use an existing verified archive for offline setup. The installer includes the VIVI runtime and compiled open-source replacements. No manual DLL hunting.
+3. Choose your own executable under **Your folders**, or choose it later under **Your system**. The wizard checks the executable and manifest. Full compatibility is determined at launch. Pick a new, writable install folder separate from your content and other builds. Keep the shortcut if you want one.
+4. Open **VIVI o7.exe**. Check the GPU and files under **Your system**. If the runtime needs selecting, use `Runtime\larp.exe` inside the installed VIVI folder. Select **Apply**, then **Play**. Each Play creates its own local session and reuses the same player profile. There is no numbered setup script, extra account or per-session download.
+5. First compilation can take a long time. You can use **Prepare shaders** first. It uses a separate temporary profile and shares the cache. Later starts are usually faster. New scenes, driver updates and changes in graphics can still cause compilation.
+6. Close the program normally. The launcher waits in the tray while you play. After the runtime exits it returns to Overview. A short session may have too few samples for the graph. Check the results, then press **Play Again**. Leave the tray helper running while you play. Ending it can interrupt the session.
+
+## A good starting point
+
+Try Series S, 1080p borderless and frame generation off. The starter selects DLSS Performance on detected RTX GPUs and FSR on other adapters. The RTX 3070 Laptop GPU starts with the measured 3,977 MiB streaming pool. Other GPUs start on Auto. If memory pressure or stutter rises, use Auto. The 60 FPS limit is a ceiling. Our test laptop has yet to introduce itself to that ceiling.
+
+- **Graphics** offers 1080p, 1440p and 2160p, console profiles, frame caps and image tuning. Series X can need more memory. The memory meter is a snapshot. Changes can rebuild resources and exceed the current budget. Save progress first.
+- **Frame generation** starts off. Upscaling and generated frames are separate. Availability depends on the adapter, driver and installed providers. Use real FPS to compare performance. The test laptop used no frame generation.
+- **F9** cycles the counter. Use **FPS counter** to move it. **F10** opens live controls. Hold **V** or **R3** to preview. Use **Apply** to commit edits. Some options require a new session. The dialogue gain starts at +8 dB. Reduce it if voices sound too loud.
+- **Import saves** in **Your system** checks the profile and backs up the current set before replacement. Keep your own backup too. **Mods & patches** starts with external code off. Only enable files you trust. They run with your permissions.
+- **Updates & help** includes optional automatic stable updates, release notes and issue links. Automatic checks start off. Updates use a signed manifest. The Windows installer and update signature are separate.
+
+## Your files and troubleshooting
+
+Settings, saves, cache and session logs live under `%LOCALAPPDATA%\VIVI o7\Player`. Back up this folder before changing installations. Keep original files intact. Setup avoids overwriting an existing installation. Use **Updates & help** for later versions.
+
+If verification fails, check the selected paths and the exact support release. If an interrupted run leaves a pending session, close any remaining instances and restart Windows before seeking help. Avoid deleting session markers or replacing DLLs piecemeal.
+
+[Report an issue](https://github.com/realRMars/VIVI-o7/issues). Include VIVI version, hardware, driver, settings, cold or warm cache and the shortest reproduction. Share aggregate numbers and redacted error text only. Keep raw logs, names, personal paths, screenshots, original files, saves and cache private. If the whole PC restarts, stop testing and describe that separately from an application crash.
+
+[Source and credits](https://github.com/realRMars/VIVI-o7/tree/v1.3.0) · GPL-3.0-or-later · [Support VIVI](https://buymeacoffee.com/realrmars)

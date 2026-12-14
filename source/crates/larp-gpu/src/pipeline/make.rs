@@ -1950,6 +1950,9 @@ fn listed() {
     });
     if let Err(e) = spawned {
         tracing::warn!(error = %e, "pipelines: no thread to queue the listed ones");
+        if preload_asked(std::env::var("LARP_PRELOAD").ok().as_deref()) {
+            std::process::exit(1);
+        }
         LISTED_QUEUED.store(true, Ordering::Relaxed);
     }
     progress();
@@ -2111,6 +2114,11 @@ fn progress() {
             if waiting == 0 {
                 let since = *empty_since.get_or_insert_with(Instant::now);
                 if hold && LISTED_QUEUED.load(Ordering::Relaxed) && since.elapsed() >= HOLD_EMPTY {
+                    // A preparation session must never release input while
+                    // the blob writer drains. Normal Play still releases it.
+                    if preload_asked(std::env::var("LARP_PRELOAD").ok().as_deref()) {
+                        preload_done(made);
+                    }
                     note_hold_ended();
                     HOLD.store(false, Ordering::Relaxed);
                     let (shader_cache_hits, shader_cache_misses) = crate::shader_cache::counts();
@@ -2142,9 +2150,6 @@ fn progress() {
                             "pipelines (LARP_QUAD_PREWARM): quad mask variants queued with their pipeline's creation"
                         );
                     }
-                    if preload_asked(std::env::var("LARP_PRELOAD").ok().as_deref()) {
-                        preload_done(made);
-                    }
                 }
                 if !HOLD.load(Ordering::Relaxed) {
                     batch_from = FINISHED.load(Ordering::Relaxed);
@@ -2166,6 +2171,9 @@ fn progress() {
     });
     if let Err(e) = spawned {
         tracing::warn!(error = %e, "pipelines: no thread for their progress, the title is not held at its menu");
+        if preload_asked(std::env::var("LARP_PRELOAD").ok().as_deref()) {
+            std::process::exit(1);
+        }
         note_hold_ended();
         HOLD.store(false, Ordering::Relaxed);
     }
@@ -2996,7 +3004,7 @@ fn left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
 /// list and the blobs are on disk; the next start finds them all and its
 /// hold at the menu is short. `LARP_PRELOAD_FLUSH_S` (default 120): how long
 /// it waits at most for the blob writer before leaving.
-fn preload_done(made: u64) {
+fn preload_done(made: u64) -> ! {
     super::blobs::save_created();
     // The blobs are written by their own thread: until it has none left.
     let limit = Duration::from_secs(flush_limit_s(std::env::var("LARP_PRELOAD_FLUSH_S").ok().as_deref()));
@@ -3347,7 +3355,8 @@ mod tests {
             container: Default::default(),
             translated: OnceLock::new(),
             quad: OnceLock::new(),
-            mesh_capacity: OnceLock::new(),
+            fewer: Default::default(),
+            mesh_capacity: Default::default(),
         });
         Arc::new(Pending::new(vec![shader], None))
     }
@@ -3378,7 +3387,8 @@ mod tests {
             container: Default::default(),
             translated: OnceLock::new(),
             quad: OnceLock::new(),
-            mesh_capacity: OnceLock::new(),
+            fewer: Default::default(),
+            mesh_capacity: Default::default(),
         })
     }
 

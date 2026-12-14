@@ -1,0 +1,5 @@
+source/** text eol=lf
+desktop/Launcher/** -text
+desktop/*.cs -text
+desktop/*.xaml -text
+desktop/*.ps1 -text

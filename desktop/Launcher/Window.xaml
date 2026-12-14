@@ -1,0 +1,1386 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="VIVI o7" Width="1090" Height="735" WindowStyle="SingleBorderWindow" ResizeMode="CanResize" MinWidth="740" MinHeight="480" WindowStartupLocation="CenterScreen" Background="#0A0C0F" Foreground="#FAFAFA" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale">
+<Window.Resources>
+<Style TargetType="Button">
+<Setter Property="Background" Value="#22262C"/>
+<Setter Property="Foreground" Value="#E5E9EC"/>
+<Setter Property="Padding" Value="12,8"/>
+<Setter Property="FontWeight" Value="SemiBold"/>
+<Setter Property="FontSize" Value="13"/>
+<Setter Property="Cursor" Value="Hand"/>
+<Setter Property="Template">
+<Setter.Value>
+<ControlTemplate TargetType="Button">
+<Border Name="bg" Background="{TemplateBinding Background}" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
+<ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+</Border>
+<ControlTemplate.Triggers>
+<Trigger Property="IsMouseOver" Value="True">
+<Setter TargetName="bg" Property="BorderBrush" Value="#B8E634"/>
+</Trigger>
+<Trigger Property="IsPressed" Value="True">
+<Setter TargetName="bg" Property="Opacity" Value="0.63"/>
+</Trigger>
+<Trigger Property="IsEnabled" Value="False">
+<Setter TargetName="bg" Property="Opacity" Value="0.5"/>
+</Trigger>
+<Trigger Property="IsKeyboardFocused" Value="True">
+<Setter TargetName="bg" Property="BorderBrush" Value="#FFFFFF"/>
+</Trigger>
+</ControlTemplate.Triggers>
+</ControlTemplate>
+</Setter.Value>
+</Setter>
+</Style>
+<Style x:Key="Lime" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+<Setter Property="Background" Value="#CAFF00"/>
+<Setter Property="Foreground" Value="#0E1307"/>
+<Setter Property="FontWeight" Value="Bold"/>
+</Style>
+<Style x:Key="ChoiceDefault" TargetType="TextBlock">
+<Setter Property="Foreground" Value="#ADB6C0"/>
+<Setter Property="FontSize" Value="12"/>
+<Setter Property="Width" Value="139"/>
+<Setter Property="TextAlignment" Value="Right"/>
+<Setter Property="VerticalAlignment" Value="Center"/>
+<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+</Style>
+<Style x:Key="ChoiceReset" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+<Setter Property="Width" Value="26"/>
+<Setter Property="Height" Value="28"/>
+<Setter Property="Margin" Value="7,0,0,0"/>
+<Setter Property="Padding" Value="0"/>
+<Setter Property="Content" Value="↺"/>
+<Setter Property="FontSize" Value="17"/>
+<Setter Property="Foreground" Value="#C8D2DB"/>
+<Setter Property="Background" Value="Transparent"/>
+</Style>
+</Window.Resources>
+<Grid Name="Viewport" Background="#0A0C0F"><Viewbox Stretch="Uniform">
+<Border Name="AppSurface" Background="#0A0C0F" BorderBrush="#343940" BorderThickness="1" Width="1090" Height="735">
+<Grid>
+<Grid.RowDefinitions>
+<RowDefinition Height="39"/>
+<RowDefinition Height="*"/>
+</Grid.RowDefinitions>
+<Grid Name="DragBar" Background="#101215">
+<StackPanel Orientation="Horizontal" Margin="18,0" VerticalAlignment="Center">
+<Ellipse Height="6" Width="6" Fill="#CAFF00"/>
+<TextBlock Text="VIVI o7     /     LAUNCHER" FontSize="12" Foreground="#B2B7BF" FontFamily="Cascadia Mono, Consolas" Margin="12,0,0,0"/>
+</StackPanel>
+<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,5,5,2">
+<Button Name="FullScreen" Background="Transparent" Width="46" Padding="8,4" ToolTip="Fullscreen   •   F11"><Path Name="FullGlyph" Stroke="#DDE5EA" StrokeThickness="1.35" Width="14" Height="14" Stretch="Uniform"/></Button>
+<Button Name="Minimize" Background="Transparent" Width="44" Padding="8,4" ToolTip="Minimize" AutomationProperties.Name="Minimize"><Path Data="M 0,6 L 11,6" Width="11" Height="12" Stroke="#DDE5EA" StrokeThickness="1.2"/></Button>
+<Button Name="Maximize" Background="Transparent" Width="44" Padding="8,4" ToolTip="Maximize"><Path Name="MaxGlyph" Width="12" Height="12" Stretch="Uniform" Stroke="#DDE5EA" StrokeThickness="1.15"/></Button>
+<Button Name="Quit" Background="Transparent" Width="44" Padding="8,4" ToolTip="Close" AutomationProperties.Name="Close"><Path Data="M 0,0 L 11,11 M 11,0 L 0,11" Width="12" Height="12" Stretch="Uniform" Stroke="#DDE5EA" StrokeThickness="1.3"/></Button>
+</StackPanel>
+</Grid>
+<Grid Grid.Row="1">
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="208"/>
+<ColumnDefinition Width="*"/>
+</Grid.ColumnDefinitions>
+<Border Background="#101215" BorderBrush="#25282D" BorderThickness="0,0,1,0">
+<Grid>
+<StackPanel >
+<StackPanel Orientation="Horizontal" Margin="20,20,0,20">
+<Viewbox Width="37" Height="33">
+<Canvas Width="63" Height="50">
+<Path Fill="#CAFF00" Data="M0,3 L15,3 24,32 47,3 63,3 27,48 14,48Z"/>
+<Path Fill="#F2F4F7" Data="M22,3 L39,3 27,18Z"/>
+</Canvas>
+</Viewbox>
+<TextBlock Text="VIVI" FontSize="28" Foreground="#F4F5F6" FontFamily="Segoe UI Black" FontWeight="Black" Margin="9,0,0,0" VerticalAlignment="Center"/>
+<TextBlock Text="o7" FontSize="18" Foreground="#CAFF00" FontFamily="Cascadia Mono, Consolas" FontWeight="SemiBold" Margin="4,5,0,0" VerticalAlignment="Center"/>
+</StackPanel>
+<Button Name="NavHome" Height="35" Margin="12,2" Padding="15,0" Background="Transparent" HorizontalContentAlignment="Left">
+<StackPanel Orientation="Horizontal">
+<TextBlock Text="&#xE80F;" FontSize="17" Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button},Path=Foreground}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Width="32"/>
+<TextBlock Text="Overview" FontSize="14" VerticalAlignment="Center"/>
+</StackPanel>
+</Button><Button Name="NavSetup" Height="35" Margin="12,2" Padding="15,0" Background="Transparent" HorizontalContentAlignment="Left">
+<StackPanel Orientation="Horizontal">
+<TextBlock Text="&#xE770;" FontSize="17" Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button},Path=Foreground}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Width="32"/>
+<TextBlock Text="Your system" FontSize="14" VerticalAlignment="Center"/>
+</StackPanel>
+</Button><Button Name="NavGraphics" Height="35" Margin="12,2" Padding="15,0" Background="Transparent" HorizontalContentAlignment="Left">
+<StackPanel Orientation="Horizontal">
+<TextBlock Text="&#xE7F4;" FontSize="17" Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button},Path=Foreground}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Width="32"/>
+<TextBlock Text="Graphics" FontSize="14" VerticalAlignment="Center"/>
+</StackPanel>
+</Button><Button Name="NavFrames" Height="35" Margin="12,2" Padding="15,0" Background="Transparent" HorizontalContentAlignment="Left">
+<StackPanel Orientation="Horizontal">
+<TextBlock Text="&#xE7C1;" FontSize="17" Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button},Path=Foreground}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Width="32"/>
+<TextBlock Text="Frame generation" FontSize="14" VerticalAlignment="Center"/>
+</StackPanel>
+</Button><Button Name="NavControls" Height="35" Margin="12,2" Padding="15,0" Background="Transparent" HorizontalContentAlignment="Left">
+<StackPanel Orientation="Horizontal">
+<TextBlock Text="&#xE767;" FontSize="17" Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button},Path=Foreground}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Width="32"/>
+<TextBlock Text="Audio &amp; input" FontSize="14" VerticalAlignment="Center"/>
+</StackPanel>
+</Button>
+<Button Name="NavHud" Height="35" Margin="12,2" Padding="15,0" Background="Transparent" HorizontalContentAlignment="Left">
+<StackPanel Orientation="Horizontal">
+<TextBlock Text="&#xE9D9;" FontSize="17" Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button},Path=Foreground}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Width="32"/>
+<TextBlock Text="FPS counter" FontSize="14" VerticalAlignment="Center"/>
+</StackPanel>
+</Button><Button Name="NavPatches" Height="35" Margin="12,2" Padding="15,0" Background="Transparent" HorizontalContentAlignment="Left">
+<StackPanel Orientation="Horizontal">
+<TextBlock Text="&#xE74C;" FontSize="17" Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button},Path=Foreground}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Width="32"/>
+<TextBlock Text="Mods &amp; patches" FontSize="14" VerticalAlignment="Center"/>
+</StackPanel>
+</Button><Button Name="NavSources" Height="35" Margin="12,2" Padding="15,0" Background="Transparent" HorizontalContentAlignment="Left">
+<StackPanel Orientation="Horizontal">
+<TextBlock Text="&#xE8A7;" FontSize="17" Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button},Path=Foreground}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Width="32"/>
+<TextBlock Text="Upstream credits" FontSize="14" VerticalAlignment="Center"/>
+</StackPanel>
+</Button><Button Name="NavSupport" Height="35" Margin="12,2" Padding="15,0" Background="Transparent" HorizontalContentAlignment="Left">
+<StackPanel Orientation="Horizontal">
+<TextBlock Text="&#xE895;" FontSize="17" Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button},Path=Foreground}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Width="32"/>
+<TextBlock Text="Updates &amp; help" FontSize="14" VerticalAlignment="Center"/>
+</StackPanel>
+</Button></StackPanel>
+<StackPanel VerticalAlignment="Bottom" Margin="23,20"><StackPanel Margin="0,0,0,10" Name="ResourceStrip" ToolTip="Pixel load follows render scale. Memory is the previous session’s peak on this GPU. See Your system for details.">
+<Grid><TextBlock Text="RENDER PIXELS" FontSize="11" Foreground="#A5B0B8" FontFamily="Consolas"/><TextBlock Name="PixelLabel" FontSize="11" Foreground="#CAFF00" FontFamily="Consolas" HorizontalAlignment="Right"/></Grid>
+<Border Background="#303740" Height="5" Margin="0,5,0,5" CornerRadius="2"><Border Name="PixelBar" CornerRadius="2" HorizontalAlignment="Left" Background="#CAFF00"/></Border>
+<TextBlock Name="InternalRes" FontSize="12" Foreground="#EBEFF3" FontFamily="Consolas" Margin="0,0,0,9"/>
+<StackPanel Name="MemoryReadout"><Grid><TextBlock Text="LAST VRAM PEAK" FontSize="11" Foreground="#A5B0B8" FontFamily="Consolas"/><TextBlock Name="MemoryLabel" FontSize="11" Foreground="#E9EDEE" FontFamily="Consolas" HorizontalAlignment="Right"/></Grid>
+<Border Background="#303740" Height="5" Margin="0,5,0,5" CornerRadius="2"><Border Name="MemoryBar" CornerRadius="2" HorizontalAlignment="Left" Background="#79C8EB"/></Border>
+</StackPanel>
+<Grid Margin="0,0,0,3"><TextBlock Text="RAM AVAILABLE" FontSize="11" Foreground="#A5B0B8" FontFamily="Consolas"/><TextBlock Name="ramRoom" FontSize="11" Foreground="#E9EDEE" FontFamily="Consolas" HorizontalAlignment="Right"/></Grid>
+<Grid Margin="0,0,0,6"><TextBlock Text="COMMIT ROOM" FontSize="11" Foreground="#A5B0B8" FontFamily="Consolas"/><TextBlock Name="commitRoom" FontSize="11" Foreground="#E9EDEE" FontFamily="Consolas" HorizontalAlignment="Right"/></Grid>
+<TextBlock Name="ObservedRate" FontSize="12" Foreground="#BAC4CC" FontFamily="Consolas"/>
+</StackPanel><TextBlock Name="DeviceLabel" Text="DETECTED GPU" FontSize="12" Foreground="#CAFF00" FontFamily="Consolas"/>
+<TextBlock Name="DeviceName" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" FontSize="14" Foreground="#F4F5F6" FontWeight="SemiBold" Margin="0,8,0,4"/>
+<TextBlock Name="DeviceRam" FontSize="12" Foreground="#B2B7BF" FontFamily="Consolas"/><TextBlock Name="RunTag" Text="VIVI o7" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,9,0,1"/>
+</StackPanel>
+</Grid>
+</Border>
+<Grid Grid.Column="1">
+<Grid.RowDefinitions>
+<RowDefinition Height="*"/>
+<RowDefinition Height="84"/>
+</Grid.RowDefinitions>
+<Grid Name="Home" Visibility="Collapsed" Margin="30,20,30,12">
+<StackPanel >
+<Border Height="190" CornerRadius="11" BorderThickness="1" BorderBrush="#343D2C">
+<Border.Background>
+<LinearGradientBrush StartPoint="0,0" EndPoint="1,0.85">
+<GradientStop Color="#161C1C" Offset="0"/>
+<GradientStop Color="#222D23" Offset=".6"/>
+<GradientStop Color="#414D28" Offset="1"/>
+</LinearGradientBrush>
+</Border.Background>
+<Grid ClipToBounds="True">
+<Viewbox Stretch="UniformToFill">
+<Canvas Name="Art" Width="804" Height="214" ClipToBounds="True">
+<Ellipse Width="414" Height="414" Canvas.Left="399" Canvas.Top="-109">
+<Ellipse.Fill>
+<RadialGradientBrush>
+<GradientStop Color="#ABBFFB00" Offset="0"/>
+<GradientStop Color="#00C9FF00" Offset="1"/>
+</RadialGradientBrush>
+</Ellipse.Fill>
+</Ellipse>
+<Ellipse Width="117" Height="117" Canvas.Left="544" Canvas.Top="35" Fill="#DBFF6E"/>
+</Canvas>
+</Viewbox>
+<Rectangle>
+<Rectangle.Fill>
+<LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+<GradientStop Color="#FF121619" Offset="0"/>
+<GradientStop Color="#EE121619" Offset=".26"/>
+<GradientStop Color="#00121619" Offset=".64"/>
+</LinearGradientBrush>
+</Rectangle.Fill>
+</Rectangle>
+<StackPanel Margin="25,18,0,5">
+<TextBlock Name="RunBanner" Text="OFFLINE" FontSize="12" Foreground="#CAFF00" FontFamily="Cascadia Mono, Consolas" />
+<TextBlock  FontSize="62" Foreground="#F4F5F6" FontFamily="Segoe UI Black" FontWeight="Black" FontStyle="Italic" Margin="-4,3,0,0"><Run Text="VIVI"/><Run Text=" o7" Foreground="#CAFF00" FontSize="36"/></TextBlock>
+<TextBlock Text="Graphics profile" FontSize="15" Foreground="#F4F5F6" FontFamily="Segoe UI" Name="OverviewMode" FontWeight="SemiBold" Margin="1,1,0,6"/>
+<TextBlock Name="OverviewEffects" FontSize="13" Foreground="#B2B7BF" FontFamily="Segoe UI" Margin="1,0,0,0"/>
+</StackPanel>
+</Grid>
+</Border>
+<Grid Margin="0,16,0,10">
+<TextBlock Name="StatsHeader" Text="Last session" FontSize="21" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="No results yet" FontSize="12" Foreground="#B2B7BF" FontFamily="Cascadia Mono, Consolas" Name="LastRun" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+</Grid>
+<Border Name="Stats" CornerRadius="9" Background="#16191E" BorderBrush="#292D32" BorderThickness="1" Padding="18" >
+<StackPanel >
+<UniformGrid Columns="4">
+<StackPanel Margin="0,0,0,0">
+<TextBlock Text="Real FPS" FontSize="12" Foreground="#B2B7BF" FontFamily="Segoe UI" />
+<TextBlock Text="—" FontSize="27" Foreground="#F4F5F6" FontFamily="Bahnschrift SemiBold, Segoe UI Semibold" Name="realFps" FontWeight="SemiBold" Margin="0,4,0,1"/>
+<TextBlock Text="Busy gameplay" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" />
+</StackPanel>
+<StackPanel Margin="10,0,0,0">
+<TextBlock Text="Dense scenes" FontSize="12" Foreground="#B2B7BF" FontFamily="Segoe UI" />
+<TextBlock Text="—" FontSize="27" Foreground="#F4F5F6" FontFamily="Bahnschrift SemiBold, Segoe UI Semibold" Name="denseFps" FontWeight="SemiBold" Margin="0,4,0,1"/>
+<TextBlock Text="Real FPS" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" />
+</StackPanel>
+<StackPanel Margin="20,0,0,0">
+<TextBlock Text="Worst frame" FontSize="12" Foreground="#B2B7BF" FontFamily="Segoe UI" />
+<TextBlock Text="—" FontSize="27" Foreground="#F4F5F6" FontFamily="Bahnschrift SemiBold, Segoe UI Semibold" Name="worst" FontWeight="SemiBold" Margin="0,4,0,1"/>
+<TextBlock Text="Milliseconds" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" />
+</StackPanel>
+<StackPanel Margin="36,0,0,0">
+<TextBlock Name="FourthTitle" Text="Peak VRAM" FontSize="12" Foreground="#B2B7BF" FontFamily="Segoe UI" />
+<TextBlock Text="—" FontSize="27" Foreground="#F4F5F6" FontFamily="Bahnschrift SemiBold, Segoe UI Semibold" Name="vram" FontWeight="SemiBold" Margin="0,4,0,1"/>
+<TextBlock Name="FourthCaption" Text="MiB on device" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" />
+</StackPanel>
+</UniformGrid>
+<Viewbox Name="TrendPlot" Stretch="Fill" Height="55" Margin="0,11,0,4">
+<Canvas Name="Plot" Width="756" Height="62" ClipToBounds="True"/>
+</Viewbox>
+<Grid Name="TrendCaption">
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="46*"/><ColumnDefinition Width="54*"/><ColumnDefinition Width="Auto"/>
+</Grid.ColumnDefinitions>
+<TextBlock Name="TrendLabel" Text="Gameplay samples" FontSize="12" Foreground="#E4E9F0" FontFamily="Segoe UI" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+<TextBlock Name="HitchLabel" Grid.Column="1" FontSize="12" Foreground="#BCC5CD" FontFamily="Segoe UI" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+<TextBlock Grid.Column="2" Text="30 FPS target" FontSize="12" Foreground="#CAFF00" FontFamily="Segoe UI" HorizontalAlignment="Right"/>
+</Grid>
+</StackPanel>
+</Border>
+<Border Name="Welcome" Background="#16191E" CornerRadius="9" Padding="21" Height="202" Visibility="Collapsed"><StackPanel><TextBlock FontSize="20" Foreground="#F2F4F5" Name="WelcomeTitle" Text="Start with your own files" FontWeight="SemiBold"/><TextBlock FontSize="14" Foreground="#BCC5CD" Name="WelcomeBody" Text="Setup supplies the runtime. Choose your own executable beside MicrosoftGame.config, then Apply and Play. VIVI remembers your files on this PC." TextWrapping="Wrap" Margin="0,9,0,14"/><Button Name="SetupLink" Content="Open system setup   →" HorizontalAlignment="Left" Style="{StaticResource Lime}"/></StackPanel></Border><Grid Margin="0,14,0,0">
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="*"/>
+<ColumnDefinition Width="15"/>
+<ColumnDefinition Width="*"/>
+</Grid.ColumnDefinitions>
+<Border CornerRadius="9" Background="#16191E" BorderBrush="#292D32" BorderThickness="1" Padding="18" >
+<StackPanel >
+<TextBlock Text="F10    /    LIVE SETTINGS" FontSize="12" Foreground="#CAFF00" FontFamily="Cascadia Mono, Consolas" />
+<TextBlock Text="Hold V or R3 to preview the game" FontSize="13" Foreground="#F4F5F6" FontFamily="Segoe UI" Margin="0,9,0,0"/>
+</StackPanel>
+</Border>
+<Border CornerRadius="9" Background="#16191E" BorderBrush="#292D32" BorderThickness="1" Padding="18" Grid.Column="2">
+<StackPanel >
+<TextBlock Text="F9    /    COUNTER" FontSize="12" Foreground="#CAFF00" FontFamily="Cascadia Mono, Consolas" />
+<TextBlock Text="Cycle compact, detailed and off" FontSize="13" Foreground="#F4F5F6" FontFamily="Segoe UI" Margin="0,9,0,0"/>
+</StackPanel>
+</Border>
+</Grid>
+</StackPanel></Grid><Grid Name="Graphics" Visibility="Collapsed" Margin="30,20,30,12">
+<StackPanel >
+<StackPanel Margin="0,0,0,13">
+<TextBlock Text="02    /    VIVI o7" FontSize="12" Foreground="#CAFF00" FontFamily="Cascadia Mono, Consolas" />
+<TextBlock Name="GraphicsTitle" Text="Graphics" FontSize="31" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="Bold" Margin="0,2,0,0"/>
+<TextBlock Name="GraphicsHint" FontSize="14" Foreground="#B2B7BF" FontFamily="Segoe UI" Margin="0,6,0,0"/>
+</StackPanel>
+<Border CornerRadius="9" Background="#16191E" BorderBrush="#292D32" BorderThickness="1" Padding="18" >
+<StackPanel >
+<StackPanel Name="BasicRows"><Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Console profile" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Series S uses less memory. Series X can increase GPU load." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_console_mode" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_console_mode" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_console_mode" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_console_mode" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid><Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Output resolution" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Upscaling uses this target on the next launch" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_output_mode" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_output_mode" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_output_mode" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_output_mode" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid><Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Window mode" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Borderless or windowed" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_display_mode" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_display_mode" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_display_mode" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_display_mode" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid>
+<Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Frame limit" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Real FPS • 30 to 240 or uncapped" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_frame_rate" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_frame_rate" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_frame_rate" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_frame_rate" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid><Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Streaming pool" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Auto fits your GPU. 3,977 MiB is the 556 test setting." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_stream_pool" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_stream_pool" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_stream_pool" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_stream_pool" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid><Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Upscaler" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Independent of frame generation" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_upscaler" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_upscaler" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_upscaler" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_upscaler" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid><Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Render scale" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Changing scale rebuilds render targets" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_upscaler_mode" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_upscaler_mode" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_upscaler_mode" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_upscaler_mode" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid>
+<Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Sharpening" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Image post-processing" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_upscaler_sharpening" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_upscaler_sharpening" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_upscaler_sharpening" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_upscaler_sharpening" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_upscaler_sharpening" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Texture detail" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Controls the highest streamed mip" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_texture_detail" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_texture_detail" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_texture_detail" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_texture_detail" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_texture_detail" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Film grain" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Fine noise across the image" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_film_grain" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_film_grain" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_film_grain" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_film_grain" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_film_grain" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Vignette" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Darkening at the edges" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_vignette" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_vignette" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_vignette" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_vignette" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_vignette" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Lens flares" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Light streaks and glare" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_lens_flares" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_lens_flares" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_lens_flares" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_lens_flares" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_lens_flares" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="33" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Motion blur" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Changing this rebuilds render targets" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_motion_blur" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_motion_blur" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_motion_blur" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_motion_blur" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_motion_blur" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid></StackPanel><StackPanel Name="VisualRows" Visibility="Collapsed"><Grid Height="34" Margin="0,0,0,8">
+<Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+<TextBlock Text="FIND" FontSize="12" FontFamily="Consolas" FontWeight="Bold" Foreground="#CAFF00" VerticalAlignment="Center" Margin="0,0,12,0"/>
+<Border Grid.Column="1" Background="#101315" BorderBrush="#373D42" BorderThickness="1" CornerRadius="5">
+<TextBox Name="FindVisual" FontSize="14" Padding="10,0" Foreground="#F4F5F6" Background="Transparent" BorderThickness="0" CaretBrush="#CAFF00" SelectionBrush="#637F00" VerticalContentAlignment="Center" MaxLength="80" ToolTip="Search image settings by name, description or setting key." AutomationProperties.Name="Search image settings"/>
+</Border>
+<Button Grid.Column="2" Name="ClearVisual" Content="Clear" Width="64" Height="32" Padding="0" Margin="6,0,0,0" ToolTip="Clear search"/>
+<TextBlock Grid.Column="3" Name="FindCount" Width="110" FontSize="12" Foreground="#ACB8C4" TextAlignment="Center" VerticalAlignment="Center"/>
+<Button Grid.Column="4" Name="ReviewVisual" Content="Review edits" Width="154" Height="32" Padding="0" ToolTip="Compare all pending image edits with saved values before Apply."/>
+<Button Grid.Column="5" Name="UndoVisual" Content="Undo edits" Width="106" Height="32" Margin="8,0,0,0" Padding="0" ToolTip="Discard all pending Image tuning edits. Other pages stay as edited."/>
+</Grid>
+<ScrollViewer Name="VisualScroll" Height="390" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly"><StackPanel Margin="0,0,8,0"><Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Exposure" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Brightness offset in EV. Fine-tune live with F10." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_exposure" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_exposure" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_exposure" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_exposure" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_exposure" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Gamma" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Midtone response. The original midpoint is 15." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_gamma" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_gamma" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_gamma" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_gamma" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_gamma" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Motion blur strength" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Applies when motion blur is enabled" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_motion_blur_scale" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_motion_blur_scale" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_motion_blur_scale" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_motion_blur_scale" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_motion_blur_scale" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Sun shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Directional shadow detail. Can rebuild render targets." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_directional_shadow_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_directional_shadow_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_directional_shadow_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_directional_shadow_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_directional_shadow_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Local shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Shadow detail for nearby lights. Can rebuild render targets." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_local_shadow_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_local_shadow_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_local_shadow_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_local_shadow_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_local_shadow_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Lighting" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Detail of lights in the scene" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_lighting_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_lighting_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_lighting_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_lighting_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_lighting_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Global illumination" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Indirect lighting. Can rebuild render targets." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_global_illumination_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_global_illumination_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_global_illumination_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_global_illumination_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_global_illumination_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Reflections" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Surface reflections. Can rebuild render targets." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_reflection_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_reflection_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_reflection_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_reflection_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_reflection_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Mirrors" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Mirror reflections. Can rebuild render targets." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_mirror_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_mirror_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_mirror_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_mirror_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_mirror_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Particles" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Sparks, debris and other effects" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_particle_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_particle_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_particle_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_particle_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_particle_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Water" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Surface detail on water" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_water_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_water_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_water_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_water_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_water_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="36" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Volumetrics" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Fog and light shafts" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_volumetrics_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_volumetrics_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_volumetrics_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_volumetrics_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_volumetrics_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<TextBlock Text="MATERIALS &amp; SURFACE DETAIL" FontSize="12" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas" Foreground="#CAFF00" Margin="0,20,0,8"/>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Parallax occlusion" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Depth on textured surfaces" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_pom_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_pom_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_pom_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_pom_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_pom_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Decals" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Detail on surface markings" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_decal_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_decal_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_decal_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_decal_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_decal_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Subsurface scattering" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Light under the surface of skin" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_subsurface_scatter_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_subsurface_scatter_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_subsurface_scatter_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_subsurface_scatter_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_subsurface_scatter_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Translucent materials" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Light through leaves and thin fabric" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_alpha_transmission" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_alpha_transmission" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_alpha_transmission" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_alpha_transmission" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_alpha_transmission" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Tessellation" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Extra geometry for surface detail" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_tessellation" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_tessellation" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_tessellation" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_tessellation" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_tessellation" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Deformable surfaces" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Detail in mud and sand" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_deepsurface_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_deepsurface_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_deepsurface_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_deepsurface_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_deepsurface_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Fur" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Visible fur detail" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_fur_display_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_fur_display_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_fur_display_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_fur_display_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_fur_display_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Hair simulation" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Hair motion and detail" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_hair_simulation_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_hair_simulation_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_hair_simulation_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_hair_simulation_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_hair_simulation_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Hair memory" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="GPU memory allocated to hair" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_hair_gpu_memory_budget" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_hair_gpu_memory_budget" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_hair_gpu_memory_budget" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_hair_gpu_memory_budget" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_hair_gpu_memory_budget" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<TextBlock Text="LIGHT &amp; SHADOWS" FontSize="12" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas" Foreground="#CAFF00" Margin="0,20,0,8"/>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Soft shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Edge softness and filtering" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_shadow_soft_shadows" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_shadow_soft_shadows" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_shadow_soft_shadows" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_shadow_soft_shadows" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_shadow_soft_shadows" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Translucent shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Shadows behind partially transparent objects" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_shadow_alpha_shadow_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_shadow_alpha_shadow_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_shadow_alpha_shadow_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_shadow_alpha_shadow_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_shadow_alpha_shadow_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Grass shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Shadow detail in grass" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_shadow_grass_shadows" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_shadow_grass_shadows" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_shadow_grass_shadows" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_shadow_grass_shadows" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_shadow_grass_shadows" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Screen-space sun shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Local detail for sunlit surfaces" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_directional_screen_space_shadow_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_directional_screen_space_shadow_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_directional_screen_space_shadow_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_directional_screen_space_shadow_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_directional_screen_space_shadow_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Terrain shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Height map shadow detail" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_world_height_shadow_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_world_height_shadow_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_world_height_shadow_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_world_height_shadow_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_world_height_shadow_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Tinted shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Colour from translucent objects" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_shadow_alpha_tinted_shadows" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_shadow_alpha_tinted_shadows" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_shadow_alpha_tinted_shadows" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_shadow_alpha_tinted_shadows" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_shadow_alpha_tinted_shadows" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Long shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Extended shadows from low sunlight" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_shadow_long_shadows" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_shadow_long_shadows" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_shadow_long_shadows" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_shadow_long_shadows" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_shadow_long_shadows" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Particle shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Shadows cast by particles" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_shadow_particle_shadows" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_shadow_particle_shadows" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_shadow_particle_shadows" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_shadow_particle_shadows" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_shadow_particle_shadows" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Ray-traced sun shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Keeps ray tracing enabled" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_rt_directional_shadows" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_rt_directional_shadows" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_rt_directional_shadows" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_rt_directional_shadows" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_rt_directional_shadows" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Ray-traced local shadows" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Takes effect at the next start" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_rt_local_shadows" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_rt_local_shadows" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_rt_local_shadows" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_rt_local_shadows" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_rt_local_shadows" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Ray tracing detail" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Geometry used for ray tracing" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_bvh_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_bvh_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_bvh_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_bvh_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_bvh_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Screen-space samples" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Reflections and occlusion" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_ssro_sample_count" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_ssro_sample_count" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_ssro_sample_count" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_ssro_sample_count" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_ssro_sample_count" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<TextBlock Text="WORLD &amp; TEXTURES" FontSize="12" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas" Foreground="#CAFF00" Margin="0,20,0,8"/>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Trees" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Tree geometry and detail" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_tree_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_tree_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_tree_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_tree_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_tree_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Tree tessellation" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Additional geometry for trees" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_tree_tessellation_enabled" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_tree_tessellation_enabled" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_tree_tessellation_enabled" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_tree_tessellation_enabled" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_tree_tessellation_enabled" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Distant objects" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Detail of distant stand-ins" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_imposter_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_imposter_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_imposter_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_imposter_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_imposter_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Grass detail distance" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Distance scale for detailed grass" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_grass_lod" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_grass_lod" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_grass_lod" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_grass_lod" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_grass_lod" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Object detail distance" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Distance scale for detailed objects" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_object_detail_distance" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_object_detail_distance" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_object_detail_distance" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_object_detail_distance" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_object_detail_distance" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Texture streaming" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Streaming quality for world textures" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_texture_streaming_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_texture_streaming_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_texture_streaming_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_texture_streaming_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_texture_streaming_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Character textures" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Highest texture detail for people" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_people_texture_limit" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_people_texture_limit" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_people_texture_limit" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_people_texture_limit" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_people_texture_limit" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Prop textures" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Highest texture detail for carried objects" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_people_props_texture_limit" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_people_props_texture_limit" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_people_props_texture_limit" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_people_props_texture_limit" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_people_props_texture_limit" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Vehicle textures" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Highest texture detail on vehicles" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_vehicle_texture_limit" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_vehicle_texture_limit" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_vehicle_texture_limit" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_vehicle_texture_limit" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_vehicle_texture_limit" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Equipment textures" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Highest texture detail on equipment" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_weapon_texture_limit" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_weapon_texture_limit" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_weapon_texture_limit" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_weapon_texture_limit" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_weapon_texture_limit" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Map multisampling" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Edge smoothing on the map" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_map_msaa" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_map_msaa" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_map_msaa" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_map_msaa" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_map_msaa" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<TextBlock Text="WATER &amp; ATMOSPHERE" FontSize="12" FontWeight="SemiBold" FontFamily="Cascadia Mono, Consolas" Foreground="#CAFF00" Margin="0,20,0,8"/>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Time of day" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Detail of time-of-day effects" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_timecycle_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_timecycle_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_timecycle_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_timecycle_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_timecycle_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Volumetric lighting" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Light passing through fog and haze" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_volumetrics_lighting_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_volumetrics_lighting_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_volumetrics_lighting_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_volumetrics_lighting_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_volumetrics_lighting_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Full-resolution fog" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Allow full-resolution volumetric effects" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_volumetrics_raymarch_resolution_unclamped" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_volumetrics_raymarch_resolution_unclamped" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_volumetrics_raymarch_resolution_unclamped" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_volumetrics_raymarch_resolution_unclamped" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_volumetrics_raymarch_resolution_unclamped" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Water lighting" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Detail of light on water" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_water_lighting_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_water_lighting_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_water_lighting_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_water_lighting_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_water_lighting_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Water reflection width" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Horizontal pixels" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_water_reflection_res_x" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_water_reflection_res_x" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_water_reflection_res_x" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_water_reflection_res_x" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_water_reflection_res_x" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Water reflection height" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Vertical pixels" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_water_reflection_res_y" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_water_reflection_res_y" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_water_reflection_res_y" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_water_reflection_res_y" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_water_reflection_res_y" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Screen-space water reflections" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Reflections of objects visible on screen" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_water_reflection_ssr" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_water_reflection_ssr" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_water_reflection_ssr" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_water_reflection_ssr" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_water_reflection_ssr" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Water simulation" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Detail of simulated water" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_water_simulation_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_water_simulation_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_water_simulation_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_water_simulation_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_water_simulation_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Wave simulation" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Detail of individual waves" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_water_surface_wave_sim_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_water_surface_wave_sim_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_water_surface_wave_sim_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_water_surface_wave_sim_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_water_surface_wave_sim_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<Grid Height="40" Margin="0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Water tessellation" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Geometry of the water surface" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_water_tessellation_quality" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_water_tessellation_quality" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_water_tessellation_quality" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_water_tessellation_quality" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_water_tessellation_quality" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+</StackPanel></ScrollViewer></StackPanel>
+</StackPanel>
+</Border>
+</StackPanel>
+<StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,18,0,0"><Button Name="ResetVisuals" Visibility="Collapsed" Width="134" Content="Reset visuals" Margin="0,0,8,0"/><Button Name="ToggleVisuals" Width="161" Content="Image tuning   →" Foreground="#CAFF00"/></StackPanel></Grid><Grid Name="Controls" Visibility="Collapsed" Margin="30,20,30,12">
+<StackPanel >
+<StackPanel Margin="0,0,0,12">
+<TextBlock Text="04    /    VIVI o7" FontSize="12" Foreground="#CAFF00" FontFamily="Cascadia Mono, Consolas" />
+<TextBlock Text="Audio &amp; input" FontSize="31" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="Bold" Margin="0,2,0,0"/>
+<TextBlock Text="Use F10 → Audio to adjust these settings while playing." FontSize="14" Foreground="#B2B7BF" FontFamily="Segoe UI" Margin="0,6,0,0"/>
+</StackPanel>
+<Border CornerRadius="9" Background="#16191E" BorderBrush="#292D32" BorderThickness="1" Padding="18,10" Margin="0,0,0,10">
+<StackPanel >
+<TextBlock Text="01    /    CALLS AND SHARED AUDIO" FontSize="12" Foreground="#CAFF00" FontFamily="Cascadia Mono, Consolas" Margin="0,0,0,8"/>
+<Grid Height="41" Margin="0,1">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Call and shared audio gain" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Name="DryGainInfo" Text="High gain can distort loud voices." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_dry_gain" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_dry_gain" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_dry_gain" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_dry_gain" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid>
+<Grid Height="41" Margin="0,1">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Soften loud peaks" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Reduces sharp volume spikes in calls and other shared audio." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_dry_peaks" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Toggle peak softening"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_dry_peaks" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_dry_peaks" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Toggle peak softening"/>
+<TextBlock Name="Default_dry_peaks" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid>
+<Grid Height="41" Margin="0,1">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Mute calls and shared audio" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Silences calls and only the other sounds that share this channel." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_dry_mute" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Toggle shared audio mute"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_dry_mute" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_dry_mute" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Toggle shared audio mute"/>
+<TextBlock Name="Default_dry_mute" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid>
+</StackPanel>
+</Border>
+<Border CornerRadius="9" Background="#16191E" BorderBrush="#292D32" BorderThickness="1" Padding="18,10" Margin="0,0,0,10">
+<StackPanel >
+<TextBlock Text="02    /    DUALSENSE" FontSize="12" Foreground="#CAFF00" FontFamily="Cascadia Mono, Consolas" Margin="0,0,0,8"/>
+<Grid Height="41" Margin="0,1">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Adaptive triggers" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Resistance during play" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_ds_trigger_strength" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_ds_trigger_strength" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_ds_trigger_strength" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_ds_trigger_strength" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid>
+<Grid Height="41" Margin="0,1">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Light bar" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Controller colour" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_ds_lightbar" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_ds_lightbar" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_ds_lightbar" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_ds_lightbar" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid>
+<Grid Height="41" Margin="0,1">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Haptic feedback" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="USB vibration intensity" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_haptics_gain" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_haptics_gain" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_haptics_gain" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_haptics_gain" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid>
+</StackPanel>
+</Border>
+<Border CornerRadius="9" Background="#16191E" BorderBrush="#292D32" BorderThickness="1" Padding="18,8"><Grid Height="41" Margin="0,1">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="F10 menu style" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Classic includes the keyboard binding editor under Controls." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_style" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_style" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_style" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_style" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid></Border><TextBlock Text="Change styles in game from Display → Menu style, or Picture in Classic." FontSize="13" Foreground="#B2B7BF" FontFamily="Segoe UI" Margin="0,12,0,0"/>
+</StackPanel>
+</Grid><Grid Name="Setup" Visibility="Collapsed" Margin="30,20,30,12"><StackPanel><StackPanel Margin="0,0,0,14"><TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="#CAFF00" Text="01    /    VIVI o7"/><TextBlock FontSize="30" FontWeight="Bold" Foreground="#F4F5F6" Text="Your system"/><TextBlock FontSize="14" Foreground="#B2B7BF" Margin="0,5,0,0" Text="Hardware reported by Windows. Hover over the GPU name to see all detected adapters and drivers."/></StackPanel><Grid Margin="0,0,0,10"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<Border Padding="16,12" BorderBrush="#2B3037" BorderThickness="1" CornerRadius="9" Background="#16191E"><StackPanel>
+<TextBlock Name="CardHeader" FontSize="12" Foreground="#CAFF00" Text="DETECTED GPU" FontFamily="Consolas"/>
+<TextBlock FontSize="16" Foreground="#FFFFFF" Name="Adapter" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Margin="0,6,0,4"/>
+<TextBlock FontSize="13" Foreground="#BAC1CA" Name="AdapterDetail" TextTrimming="CharacterEllipsis"/>
+<TextBlock FontSize="13" Foreground="#BAC1CA" Name="OtherGpu" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+</StackPanel></Border>
+<Border Grid.Column="2" Padding="16,12" BorderBrush="#2B3037" BorderThickness="1" CornerRadius="9" Background="#16191E"><StackPanel>
+<TextBlock FontSize="12" Foreground="#CAFF00" Text="PROCESSOR AND SYSTEM" FontFamily="Consolas"/>
+<TextBlock Name="CpuModel" FontSize="16" FontWeight="SemiBold" Margin="0,6,0,4" Foreground="White" TextTrimming="CharacterEllipsis"/>
+<TextBlock Name="RamDetail" FontSize="13" Foreground="#BAC1CA" TextTrimming="CharacterEllipsis"/>
+<TextBlock Name="WindowsDetail" FontSize="13" Foreground="#BAC1CA" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+</StackPanel></Border></Grid>
+<Border Padding="16,10" BorderBrush="#2B3037" BorderThickness="1" CornerRadius="9" Background="#16191E" Margin="0,0,0,10">
+<DockPanel><TextBlock FontSize="12" Foreground="#CAFF00" VerticalAlignment="Center" Text="INSTALLED LIBRARIES" FontFamily="Consolas" Width="154"/><TextBlock Name="Libraries" FontSize="13" Foreground="#D8DEE5" TextTrimming="CharacterEllipsis"/></DockPanel></Border>
+<Border Padding="17,13" BorderBrush="#2B3037" BorderThickness="1" CornerRadius="9" Background="#16191E" Margin="0,0,0,10"><StackPanel><TextBlock FontSize="12" Foreground="#CAFF00" Text="LOCAL FILES" FontFamily="Consolas"/><Grid Margin="0,10,0,0"><TextBlock FontSize="14" Foreground="#F0F4F7" Text="VIVI runtime" VerticalAlignment="Center" FontWeight="SemiBold"/><TextBlock FontSize="13" Foreground="#B1B9C0" Text="Choose a file" Name="RuntimeValue" Margin="150,0,112,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/><Button Name="PickRuntime" Content="Browse…" Width="95" HorizontalAlignment="Right"/></Grid><Grid Margin="0,10,0,0"><TextBlock FontSize="14" Foreground="#F0F4F7" Text="Your executable" VerticalAlignment="Center" FontWeight="SemiBold"/><TextBlock FontSize="13" Foreground="#B1B9C0" Text="Choose a file" Name="TitleValue" Margin="150,0,112,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/><Button Name="PickTitle" Content="Browse…" Width="95" HorizontalAlignment="Right"/></Grid><Grid Margin="0,8,0,0"><TextBlock FontSize="13" Foreground="#BFC5CD" Text="" Name="SetupNote" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,169,0"/><Button Name="ImportSave" Content="Import saves…" Width="154" HorizontalAlignment="Right" ToolTip="Copy a local save folder with a backup before replacement"/></Grid></StackPanel></Border><Border Padding="17,13" BorderBrush="#2B3037" BorderThickness="1" CornerRadius="9" Background="#16191E" Margin="0,0,0,10"><StackPanel><TextBlock FontSize="12" Foreground="#CAFF00" Text="STARTUP CACHE" FontFamily="Consolas"/><Grid><TextBlock FontSize="16" Foreground="#FFFFFF" Text="" Name="CacheLine" FontWeight="SemiBold" Margin="0,0,169,0" VerticalAlignment="Center"/><Button Name="PrepareShaders" Content="Prepare shaders" Width="154" HorizontalAlignment="Right" ToolTip="Warm known pipelines with a separate profile. The first pass can take a while."/></Grid><TextBlock FontSize="13" Foreground="#BAC1CA" Text="Prepare known pipelines before playing. New scenes may still compile during play." TextWrapping="Wrap"/></StackPanel></Border><TextBlock Name="ResourceDetail" FontSize="13" TextWrapping="Wrap" Foreground="#D3DADF" Margin="2,2,0,0"/></StackPanel></Grid><Grid Name="Frames" Visibility="Collapsed" Margin="30,20,30,12"><StackPanel><StackPanel Margin="0,0,0,14"><TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="#CAFF00" Text="03    /    VIVI o7"/><TextBlock FontSize="30" FontWeight="Bold" Foreground="#F4F5F6" Text="Frame generation"/><TextBlock FontSize="14" Foreground="#B2B7BF" Margin="0,5,0,0" Text="Upscaling changes image resolution. Frame generation inserts extra images between rendered frames."/></StackPanel><Border Padding="17,13" BorderBrush="#2B3037" BorderThickness="1" CornerRadius="9" Background="#1A201A" Margin="0,0,0,10"><StackPanel><Grid Height="43" Margin="0,2">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Generator" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Inactive until you set a multiplier" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_frame_generator" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_frame_generator" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_frame_generator" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_frame_generator" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid><Grid Height="43" Margin="0,2">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Output multiplier" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Off keeps only real frames" FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_frame_generation" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_frame_generation" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_frame_generation" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_frame_generation" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid><TextBlock FontSize="13" Foreground="#CAFF00" Text="" Name="FrameAdvice" Margin="0,10,0,0" TextWrapping="Wrap"/></StackPanel></Border><Border Padding="17,13" BorderBrush="#2B3037" BorderThickness="1" CornerRadius="9" Background="#16191E" Margin="0,0,0,10"><StackPanel><TextBlock FontSize="12" Foreground="#CAFF00" Text="" Name="OfferTitle" FontFamily="Consolas" Margin="0,0,0,6"/><Grid Margin="0,4" Height="40"><TextBlock FontSize="14" Foreground="#F0F2F5" Text="AMD FSR" VerticalAlignment="Center" FontWeight="SemiBold"/><TextBlock FontSize="12" Foreground="#A5ACB5" Text="2×" Margin="165,0,0,0" VerticalAlignment="Center"/><Button Name="Use_fsr" Content="Check in play" Width="160" HorizontalAlignment="Right"/></Grid><Grid Margin="0,4" Height="40"><TextBlock FontSize="14" Foreground="#F0F2F5" Text="MVFG" VerticalAlignment="Center" FontWeight="SemiBold"/><TextBlock FontSize="12" Foreground="#A5ACB5" Text="Built into the renderer" Margin="165,0,0,0" VerticalAlignment="Center"/><Button Name="Use_mvfg" Content="Check in play" Width="160" HorizontalAlignment="Right"/></Grid><Grid Margin="0,4" Height="40"><TextBlock FontSize="14" Foreground="#F0F2F5" Text="NVIDIA DLSS" VerticalAlignment="Center" FontWeight="SemiBold"/><TextBlock FontSize="12" Foreground="#A5ACB5" Text="Requires supported hardware and driver" Margin="165,0,0,0" VerticalAlignment="Center"/><Button Name="Use_dlss" Content="Check in play" Width="160" HorizontalAlignment="Right"/></Grid><Grid Margin="0,4" Height="40"><TextBlock FontSize="14" Foreground="#F0F2F5" Text="DittoSR" VerticalAlignment="Center" FontWeight="SemiBold"/><TextBlock FontSize="12" Foreground="#A5ACB5" Text="Requires a separate provider" Margin="165,0,0,0" VerticalAlignment="Center"/><Button Name="Use_ditto" Content="Check in play" Width="160" HorizontalAlignment="Right"/></Grid></StackPanel></Border><TextBlock FontSize="13" Foreground="#ABB4BE" Text="Generated images can smooth motion, but input still follows rendered frames. The runtime can limit a request." TextWrapping="Wrap" Margin="2,4"/></StackPanel></Grid><Grid Name="Patches" Visibility="Collapsed" Margin="30,20,30,12">
+<StackPanel>
+<TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="#CAFF00" Text="06    /    VIVI o7"/>
+<TextBlock FontSize="31" FontWeight="Bold" Foreground="#F4F5F6" Margin="0,2,0,0" Text="Mods &amp; patches"/>
+<TextBlock FontSize="14" Foreground="#B2B7BF" Margin="0,5,0,14" Text="Choose what runs at startup. Press Apply to save your choices."/>
+<Border Background="#16191E" BorderBrush="#292D32" BorderThickness="1" CornerRadius="9" Padding="18,15" Margin="0,0,0,12"><StackPanel>
+<TextBlock Foreground="#CAFF00" FontFamily="Consolas" FontSize="12" Text="BUILT IN    /    LARPCITY    /    EXPERIMENTAL"/>
+<Grid Height="43" Margin="0,2">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Stuck weather recovery" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Requires restart. Leave off for normal weather." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_weather_fix" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_weather_fix" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_weather_fix" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_weather_fix" Style="{StaticResource ChoiceDefault}"/>
+<Button Name="Restore_weather_fix" Style="{StaticResource ChoiceReset}"/>
+</StackPanel>
+</Grid>
+<TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#C5CAD0" Margin="0,5,0,0" Text="Releases expired weather holds and old script locks on build 1.0.2.1. Back up progress first. Season changes can persist in later saves even after switching this off."/>
+<TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#F7C575" Margin="0,8,0,0" Text="Missing rain streaks on wet roads are a separate issue. This switch does not force rain."/>
+</StackPanel></Border>
+<Border Background="#16191E" BorderBrush="#292D32" BorderThickness="1" CornerRadius="9" Padding="18,15" Margin="0,0,0,12"><StackPanel>
+<TextBlock Foreground="#CAFF00" FontFamily="Consolas" FontSize="12" Text="LOCAL MODS    /    DLL AND ASI"/>
+<Grid Height="43" Margin="0,2">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="External mods" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" FontWeight="SemiBold"/>
+<TextBlock Text="Shader preparation always skips external mods." FontSize="12" Foreground="#91999F" FontFamily="Segoe UI" Margin="0,1,0,0"/>
+</StackPanel>
+<StackPanel HorizontalAlignment="Right" Orientation="Horizontal" VerticalAlignment="Center">
+<Button Name="Prev_external_mods" Content="‹" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Previous"/>
+<TextBlock Text="—" FontSize="13" Foreground="#CAFF00" FontFamily="Segoe UI" Name="Value_external_mods" FontWeight="SemiBold" VerticalAlignment="Center" TextAlignment="Center" Width="120"/>
+<Button Name="Next_external_mods" Content="›" Width="30" Height="32" Padding="0" FontSize="20" ToolTip="Next"/>
+<TextBlock Name="Default_external_mods" Style="{StaticResource ChoiceDefault}" Margin="0,0,33,0"/>
+</StackPanel>
+</Grid>
+<Grid Margin="0,6,0,0"><ListBox Name="ModList" Height="115" Margin="0,0,142,0" FontFamily="Consolas" FontSize="13" Background="#0E1012" Foreground="#F3F5F6" BorderBrush="#292D32" Padding="6" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+<ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Padding" Value="5,3"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border Name="ItemBg" Background="Transparent" Padding="5,3" CornerRadius="4"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemBg" Property="Background" Value="#343F1B"/><Setter Property="Foreground" Value="#CAFF00"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+</ListBox>
+<StackPanel HorizontalAlignment="Right"><Button Name="ModUp" Content="Move up" Width="130"/><Button Name="ModDown" Content="Move down" Width="130" Margin="0,5"/><Button Name="ReviewMods" Content="Review files" Width="130"/></StackPanel></Grid>
+<TextBlock Name="ModStatus" TextWrapping="Wrap" Foreground="#BAC1CA" FontSize="13" Margin="0,7,0,0" Text="Only load trusted files. Folder priority is fixed. Plugin hosts control their own plugins."/>
+</StackPanel></Border>
+<Border Background="#16191E" BorderBrush="#292D32" BorderThickness="1" CornerRadius="9" Padding="18,9"><Grid>
+<StackPanel Margin="0,0,165,0"><TextBlock FontFamily="Consolas" Foreground="#CAFF00" FontSize="12" Text="VIVI o7    /    PATCH NOTES"/><TextBlock FontSize="13" TextWrapping="Wrap" Foreground="#C5CAD0" Margin="0,7,0,0" Text="See published fixes and compatibility notes on GitHub. Opening notes never installs a mod."/></StackPanel>
+<Button Name="PatchNotes" Width="135" Content="View releases" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+</Grid></Border>
+</StackPanel>
+</Grid>
+<Grid Name="Sources" Visibility="Collapsed" Margin="30,20,30,12"><StackPanel><StackPanel Margin="0,0,0,14"><TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="#CAFF00" Text="07    /    VIVI o7"/><TextBlock FontSize="30" FontWeight="Bold" Foreground="#F4F5F6" Text="Upstream credits"/><TextBlock FontSize="14" Foreground="#B2B7BF" Margin="0,5,0,0" Text="VIVI o7 has its own launcher. Here’s where the runtime and its design ideas came from."/></StackPanel><Border Padding="17,13" BorderBrush="#2B3037" BorderThickness="1" CornerRadius="9" Background="#192117" Margin="0,0,0,10"><StackPanel><TextBlock FontSize="17" Foreground="#CAFF00" Text="What VIVI adds" FontWeight="Bold"/><TextBlock FontSize="13" Foreground="#DFE7D8" Text="Place the FPS counter around your HUD, tune dialogue and compare real frame times. The renderer also prepares ready texture data earlier within a fixed memory budget." Margin="0,5,0,0" TextWrapping="Wrap"/></StackPanel></Border><Border BorderBrush="#2B3037" BorderThickness="0,0,0,1" Padding="3,12"><Grid><StackPanel VerticalAlignment="Center"><TextBlock FontSize="16" Foreground="#F2F4F9" Text="LarpCity" FontWeight="SemiBold"/><TextBlock FontSize="11" Foreground="#9DA9B2" Text="RUNTIME BASE" FontFamily="Consolas" Margin="0,4,0,0"/></StackPanel><TextBlock FontSize="13" Foreground="#C0C6D0" Text="The v1.3.1 renderer, shader translation, controller support and in-game settings form the foundation. VIVI builds its own profiles and reports on top." Margin="200,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center"/></Grid></Border><Border BorderBrush="#2B3037" BorderThickness="0,0,0,1" Padding="3,12"><Grid><StackPanel VerticalAlignment="Center"><TextBlock FontSize="16" Foreground="#F2F4F9" Text="VODKA &amp; Gimzzy" FontWeight="SemiBold"/><TextBlock FontSize="11" Foreground="#9DA9B2" Text="PERFORMANCE" FontFamily="Consolas" Margin="0,4,0,0"/></StackPanel><TextBlock FontSize="13" Foreground="#C0C6D0" Text="The compact FPS display, crowd controls, fast tracing and earlier GPU submission informed VIVI. VIVI checks its own cache and lets you move the counter." Margin="200,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center"/></Grid></Border><Border BorderBrush="#2B3037" BorderThickness="0,0,0,1" Padding="3,12"><Grid><StackPanel VerticalAlignment="Center"><TextBlock FontSize="16" Foreground="#F2F4F9" Text="BandAid" FontWeight="SemiBold"/><TextBlock FontSize="11" Foreground="#9DA9B2" Text="RENDERING" FontFamily="Consolas" Margin="0,4,0,0"/></StackPanel><TextBlock FontSize="13" Foreground="#C0C6D0" Text="dasidk’s work inspired VIVI to skip repeated render target bindings after checking that the views and state still match." Margin="200,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center"/></Grid></Border><Border BorderBrush="#2B3037" BorderThickness="0,0,0,1" Padding="3,12"><Grid><StackPanel VerticalAlignment="Center"><TextBlock FontSize="16" Foreground="#F2F4F9" Text="Earlier launcher designs" FontWeight="SemiBold"/><TextBlock FontSize="11" Foreground="#9DA9B2" Text="DESIGN REFERENCE" FontFamily="Consolas" Margin="0,4,0,0"/></StackPanel><TextBlock FontSize="13" Foreground="#C0C6D0" Text="Its separation of runtimes and settings informed the design. VIVI starts its own runtime and keeps preferences local." Margin="200,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center"/></Grid></Border><TextBlock FontSize="12" Foreground="#909CA8" Text="Credits describe code and ideas. Opening this page makes no network requests." Margin="3,14,0,0"/></StackPanel></Grid><Grid Name="Hud" Visibility="Collapsed" Margin="30,20,30,12"><StackPanel><StackPanel Margin="0,0,0,14"><TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="#CAFF00" Text="05    /    VIVI o7"/><TextBlock FontSize="30" FontWeight="Bold" Foreground="#F4F5F6" Text="FPS counter"/><TextBlock FontSize="14" Foreground="#B2B7BF" Margin="0,5,0,0" Text="Drag the lime sample or click to place it. Use the arrow keys for fine adjustments. F9 cycles detail in play."/></StackPanel><Grid Height="462"><Grid.ColumnDefinitions><ColumnDefinition Width="503"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><StackPanel>
+<Border CornerRadius="7" Background="#11171D" Padding="2" BorderThickness="1" BorderBrush="#424D56">
+<Viewbox Stretch="Uniform"><Canvas Name="Stage" Focusable="True" Cursor="Cross" Width="1920" Height="1080" ClipToBounds="True">
+<Canvas.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#263649" Offset="0"/><GradientStop Color="#1D2A30" Offset=".6"/><GradientStop Color="#0D161A" Offset="1"/></LinearGradientBrush></Canvas.Background>
+<Ellipse Width="232" Height="232" Fill="#344851" Canvas.Top="254" Canvas.Left="821"/>
+<Path Fill="#121F25" Data="M0,585 L130,490 210,501 410,334 618,514 760,425 980,554 1150,403 1370,462 1550,300 1920,535 1920,1080 0,1080 Z"/>
+<Path Stroke="#30404C" StrokeThickness="3" Data="M0,600 H1920 M0,665 H1920 M0,770 H1920 M0,946 H1920 M0,1080 L800,600 M450,1080 L860,600 M900,1080 L955,600 M1450,1080 L1030,600 M1920,1080 L1100,600"/>
+<Border Canvas.Left="28" Canvas.Top="30" Width="380" Height="142" Background="#84273540" BorderThickness="4" BorderBrush="#8E9CAAB6" CornerRadius="18"><TextBlock FontFamily="Segoe UI" FontWeight="SemiBold" Foreground="#D5DFE6" FontSize="38" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" Text="OBJECTIVE"/></Border>
+<Border Canvas.Left="1500" Canvas.Top="22" Width="386" Height="170" Background="#84273540" BorderThickness="4" BorderBrush="#8E9CAAB6" CornerRadius="18"><TextBlock FontFamily="Segoe UI" FontWeight="SemiBold" Foreground="#D5DFE6" FontSize="38" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" Text="★ ★ ★ ★ ★ ★&#10;AMMO   24 / 120"/></Border>
+<Border Canvas.Left="27" Canvas.Top="742" Width="440" Height="312" Background="#84273540" BorderThickness="4" BorderBrush="#8E9CAAB6" CornerRadius="18"><TextBlock FontFamily="Segoe UI" FontWeight="SemiBold" Foreground="#D5DFE6" FontSize="38" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" Text="MAP   /   HEALTH"/></Border>
+<Border Canvas.Left="1416" Canvas.Top="880" Width="474" Height="174" Background="#84273540" BorderThickness="4" BorderBrush="#8E9CAAB6" CornerRadius="18"><TextBlock FontFamily="Segoe UI" FontWeight="SemiBold" Foreground="#D5DFE6" FontSize="38" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" Text="PROMPTS"/></Border>
+<Border Canvas.Left="515" Canvas.Top="921" Width="880" Height="120" Background="#84273540" BorderThickness="4" BorderBrush="#8E9CAAB6" CornerRadius="18"><TextBlock FontFamily="Segoe UI" FontWeight="SemiBold" Foreground="#D5DFE6" FontSize="38" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center" Text="SUBTITLES"/></Border>
+<Image Name="Backdrop" Width="1920" Height="1080" Stretch="Fill" IsHitTestVisible="False"/><Border Name="Sample" BorderBrush="#CAFF00" BorderThickness="3" Cursor="SizeAll" CornerRadius="7">
+<Viewbox Stretch="Uniform"><StackPanel><TextBlock Text="30 FPS" Foreground="#CAFF00" FontSize="33" FontWeight="Bold" FontFamily="Consolas" HorizontalAlignment="Center"/><TextBlock Text="33.3 ms    1% LOW  24" FontFamily="Consolas" Name="SmallStats" Foreground="White" FontSize="15"/>
+<StackPanel Name="MoreStats" Height="180" Width="151"><TextBlock FontSize="16" Foreground="#DFE9EA" Text="GPU     72%" FontFamily="Consolas" Margin="0,6"/><TextBlock FontSize="16" Foreground="#DFE9EA" Text="VRAM    6.1 GB" FontFamily="Consolas" Margin="0,6"/><TextBlock FontSize="16" Foreground="#DFE9EA" Text="CPU     33%" FontFamily="Consolas" Margin="0,6"/><TextBlock FontSize="16" Foreground="#DFE9EA" Text="p95    45 ms" FontFamily="Consolas" Margin="0,6"/><TextBlock FontSize="16" Foreground="#DFE9EA" Text="Render  1080p" FontFamily="Consolas" Margin="0,6"/></StackPanel></StackPanel></Viewbox></Border></Canvas></Viewbox></Border>
+<Grid Margin="0,15,0,6"><TextBlock FontSize="13" Foreground="#CAFF00" Text="" Name="HudCoords" VerticalAlignment="Center" FontFamily="Consolas"/><Button Name="SafePlace" Content="Below stars &amp; ammo" HorizontalAlignment="Right"/></Grid>
+<TextBlock FontSize="13" Foreground="#CAFF00" Text="" Name="Overlap" Margin="0,4"/><TextBlock FontSize="13" Foreground="#99A7B1" Name="HudHint" Text="Illustrative HUD at 1080p. The shaded areas are guides. The detailed panel can grow with display scaling and live stats." TextWrapping="Wrap" Margin="0,5,6,0"/>
+<Button Name="BackdropButton" Height="32" HorizontalAlignment="Left" Margin="0,10,0,0" Content="Preview over a screenshot…" ToolTip="Use a local 16:9 image for this preview only. VIVI keeps no copy."/>
+</StackPanel>
+<Border Grid.Column="2" Background="#16191E" Padding="15" BorderThickness="1" BorderBrush="#292D32" CornerRadius="9"><StackPanel><StackPanel Margin="0,4,0,13"><Grid><TextBlock FontSize="14" Foreground="#F3F4F6" Text="Startup counter" Margin="0,0,0,6" FontWeight="SemiBold"/><TextBlock Name="Default_perf_overlay" Style="{StaticResource ChoiceDefault}" HorizontalAlignment="Right" Width="134" Margin="0,0,0,6" FontSize="11"/></Grid><StackPanel Orientation="Horizontal"><Button Name="Prev_perf_overlay" Content="‹" Width="34" Height="32" Padding="0" FontSize="20"/><TextBlock Name="Value_perf_overlay" FontSize="14" Width="196" Foreground="#CAFF00" TextAlignment="Center" VerticalAlignment="Center"/><Button Name="Next_perf_overlay" Content="›" Width="34" Height="32" Padding="0" FontSize="20"/></StackPanel></StackPanel><StackPanel Margin="0,4,0,13"><Grid><TextBlock FontSize="14" Foreground="#F3F4F6" Text="Placement" Margin="0,0,0,6" FontWeight="SemiBold"/><TextBlock Name="Default_panel_corner" Style="{StaticResource ChoiceDefault}" HorizontalAlignment="Right" Width="134" Margin="0,0,0,6" FontSize="11"/></Grid><StackPanel Orientation="Horizontal"><Button Name="Prev_panel_corner" Content="‹" Width="34" Height="32" Padding="0" FontSize="20"/><TextBlock Name="Value_panel_corner" FontSize="14" Width="196" Foreground="#CAFF00" TextAlignment="Center" VerticalAlignment="Center"/><Button Name="Next_panel_corner" Content="›" Width="34" Height="32" Padding="0" FontSize="20"/></StackPanel></StackPanel><StackPanel Margin="0,4,0,13"><Grid><TextBlock FontSize="14" Foreground="#F3F4F6" Text="Counter size" Margin="0,0,0,6" FontWeight="SemiBold"/><TextBlock Name="Default_panel_scale" Style="{StaticResource ChoiceDefault}" HorizontalAlignment="Right" Width="134" Margin="0,0,0,6" FontSize="11"/></Grid><StackPanel Orientation="Horizontal"><Button Name="Prev_panel_scale" Content="‹" Width="34" Height="32" Padding="0" FontSize="20"/><TextBlock Name="Value_panel_scale" FontSize="14" Width="196" Foreground="#CAFF00" TextAlignment="Center" VerticalAlignment="Center"/><Button Name="Next_panel_scale" Content="›" Width="34" Height="32" Padding="0" FontSize="20"/></StackPanel></StackPanel><StackPanel Margin="0,4,0,13"><Grid><TextBlock FontSize="14" Foreground="#F3F4F6" Text="Frame time and 1% low" Margin="0,0,0,6" FontWeight="SemiBold"/><TextBlock Name="Default_panel_small_detail" Style="{StaticResource ChoiceDefault}" HorizontalAlignment="Right" Width="134" Margin="0,0,0,6" FontSize="11"/></Grid><StackPanel Orientation="Horizontal"><Button Name="Prev_panel_small_detail" Content="‹" Width="34" Height="32" Padding="0" FontSize="20"/><TextBlock Name="Value_panel_small_detail" FontSize="14" Width="196" Foreground="#CAFF00" TextAlignment="Center" VerticalAlignment="Center"/><Button Name="Next_panel_small_detail" Content="›" Width="34" Height="32" Padding="0" FontSize="20"/></StackPanel></StackPanel><StackPanel Margin="0,4,0,13"><Grid><TextBlock FontSize="14" Foreground="#F3F4F6" Text="Background opacity" Margin="0,0,0,6" FontWeight="SemiBold"/><TextBlock Name="Default_panel_opacity" Style="{StaticResource ChoiceDefault}" HorizontalAlignment="Right" Width="134" Margin="0,0,0,6" FontSize="11"/></Grid><StackPanel Orientation="Horizontal"><Button Name="Prev_panel_opacity" Content="‹" Width="34" Height="32" Padding="0" FontSize="20"/><TextBlock Name="Value_panel_opacity" FontSize="14" Width="196" Foreground="#CAFF00" TextAlignment="Center" VerticalAlignment="Center"/><Button Name="Next_panel_opacity" Content="›" Width="34" Height="32" Padding="0" FontSize="20"/></StackPanel></StackPanel></StackPanel></Border></Grid></StackPanel></Grid><Grid Name="Support" Visibility="Collapsed" Margin="30,20,30,12"><StackPanel><StackPanel Margin="0,0,0,14"><TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="#CAFF00" Text="08    /    VIVI o7"/><TextBlock FontSize="30" FontWeight="Bold" Foreground="#F4F5F6" Text="Updates &amp; support"/><TextBlock FontSize="14" Foreground="#B2B7BF" Margin="0,5,0,0" Text="Get updates, share feedback or support development."/></StackPanel><Border Padding="17,13" BorderBrush="#2B3037" BorderThickness="1" CornerRadius="9" Background="#171E18" Margin="0,0,0,10"><StackPanel><Grid><TextBlock FontSize="20" Foreground="#EDF2F0" Text="VIVI o7    /    1.3.0" FontWeight="SemiBold" VerticalAlignment="Center"/><Button Name="ReleaseNotes" Content="Release notes   ↗" HorizontalAlignment="Right"/></Grid><TextBlock FontSize="12" Foreground="#CAFF00" Text="STABLE CHANNEL" FontFamily="Consolas" Margin="0,4,0,12"/><Grid><TextBlock FontSize="15" Foreground="#F1F4F7" Text="Automatic updates" FontWeight="SemiBold" VerticalAlignment="Center"/><Button Name="AutoUpdate" Content="Off" Width="163" HorizontalAlignment="Right"/></Grid><TextBlock FontSize="13" Foreground="#BDC6CE" Text="" Name="UpdateMode" TextWrapping="Wrap" Margin="0,5,0,14"/><Grid><TextBlock FontSize="13" Foreground="#DCE6D5" Text="Ready to check GitHub." Name="UpdateLabel" MaxWidth="562" TextWrapping="Wrap" HorizontalAlignment="Left" VerticalAlignment="Center"/><Button Name="UpdateCheck" Content="Check for updates" Style="{StaticResource Lime}" HorizontalAlignment="Right" Width="163" Height="37"/></Grid></StackPanel></Border><Border Padding="17,13" BorderBrush="#2B3037" BorderThickness="1" CornerRadius="9" Background="#16191E" Margin="0,0,0,10"><StackPanel><TextBlock FontSize="19" Foreground="#F3F4F6" Text="Community" FontWeight="SemiBold"/><TextBlock FontSize="13" Foreground="#BCC6CE" Text="Check open reports first. Include the version, GPU, driver and steps to reproduce a bug. Keep names, email addresses, local paths, game files and raw logs out of public reports." TextWrapping="Wrap" Margin="0,7,0,14"/><StackPanel Orientation="Horizontal"><Button Name="BrowseIssues" Content="Browse issues   ↗" Margin="0,0,10,0"/><Button Name="FileBug" Content="Report a bug   ↗" Margin="0,0,10,0"/><Button Name="Suggest" Content="Suggest a feature   ↗" Margin="0,0,10,0"/><Button Name="PlayReport" Content="Share a play report   ↗" /></StackPanel></StackPanel></Border><Border Background="#192017" BorderBrush="#39472A" BorderThickness="1" CornerRadius="9" Padding="17,11" Margin="0,0,0,8">
+<Grid>
+<Grid.ColumnDefinitions><ColumnDefinition Width="47"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+<Viewbox Width="31" Height="33" HorizontalAlignment="Left" VerticalAlignment="Center">
+<Canvas Width="34" Height="34">
+<Path Stroke="#CAFF00" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M3,12 L24,12 L24,19 C24,25 20,28 14,28 C7,28 3,25 3,19 Z M24,14 L27,14 C34,14 33,23 24,23 M2,32 L28,32 M10,8 C13,5 7,4 10,1 M17,8 C20,5 14,4 17,1"/>
+</Canvas></Viewbox>
+<StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0"><TextBlock Text="Support realRMars" FontSize="17" FontWeight="SemiBold" Foreground="#F2F6EB"/><TextBlock Text="VIVI runs on code. I run on coffee." FontSize="13" Margin="0,2,0,0" Foreground="#BCC8B8" TextWrapping="Wrap"/></StackPanel>
+<Button Grid.Column="2" Name="Coffee" HorizontalAlignment="Right" VerticalAlignment="Center" Content="Buy me a coffee   ↗" Style="{StaticResource Lime}" MinWidth="163" Height="37" ToolTip="Open buymeacoffee.com/realrmars in your browser" AutomationProperties.Name="Buy realRMars a coffee in your browser"/>
+</Grid>
+</Border>
+<TextBlock FontSize="13" Foreground="#ACB8C4" Text="Links open in your browser. Support is optional. VIVI never sends your logs or saves." Margin="2,2,2,0" TextWrapping="Wrap"/></StackPanel></Grid><Border Grid.Row="1" Background="#101215" BorderBrush="#262B30" BorderThickness="0,1,0,0">
+<Grid Margin="26,0">
+<StackPanel VerticalAlignment="Center">
+<TextBlock Text="Ready for launch checks" FontSize="14" Foreground="#F4F5F6" FontFamily="Segoe UI" Name="Status" FontWeight="SemiBold" MaxWidth="420" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left"/>
+<TextBlock Text="Latest save    •    Manual close    •    No recording" FontSize="12" Foreground="#B2B7BF" FontFamily="Segoe UI" Name="Substatus" Width="394" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+</StackPanel>
+<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+<Button Name="Defaults" Content="Reset" ToolTip="Stage the VIVI baseline. Select Apply to save." Height="40" Background="Transparent" Margin="0,0,6,0"/>
+<Button Name="Apply" Content="Apply" ToolTip="Apply edits before playing" Height="40" Width="128" Margin="0,0,12,0"/>
+<Button Name="Play" Content="▶    PLAY" Style="{StaticResource Lime}" Height="44" Width="163" FontSize="15"/>
+</StackPanel>
+</Grid>
+</Border>
+</Grid>
+</Grid>
+</Grid>
+</Border>
+</Viewbox>
+</Grid></Window>

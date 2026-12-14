@@ -1,65 +1,55 @@
-# Run 533 versus 532
+# What turning the camera cost us
 
-**Less time preparing work, no reliable FPS gain.** Run 533 closed normally after 12 minutes 19 seconds. The GPU observer finished and the launcher restored its previous executable. The launch settings matched run 532 apart from the new executable, cache lineage, session and latest save.
+**VIVI o7 1.3.0 · baseline 556 · December 13, 2026**
 
-| Metric | 532 | 533 |
-| --- | ---: | ---: |
-| Busy time | 38 min 45 s | 9 min 45 s |
-| Actual frames | 46,493 | 11,598 |
-| Real FPS | 20.00 | 19.81 |
-| Dense real FPS | 17.67 | 17.94 |
-| Median of interval p95 | 60.30 ms | 59.55 ms |
-| Median of dense p95 | 69.60 ms | 63.80 ms |
-| Intervals reaching 100 ms | 110 / 453 (24.3%) | 18 / 114 (15.8%) |
-| Intervals reaching 200 ms | 11 / 453 (2.4%) | 4 / 114 (3.5%) |
-| Longest frame | 591.7 ms | 370.6 ms |
-| CPU preparation | 10.70 ms | 9.45 ms |
-| Dense CPU preparation | 16.50 ms | 11.10 ms |
-| GPU gap before submission | 2.84 ms | 2.12 ms |
-| GPU gap after submission | 3.56 ms | 4.17 ms |
-| Dense gap before submission | 4.91 ms | 2.45 ms |
-| Dense gap after submission | 4.30 ms | 4.35 ms |
-| Dense graphics time | 44.49 ms | 45.15 ms |
-| Geometry and other graphics included, overall graphics time | 41.87 ms | 41.34 ms |
+On the same stationary test, looking in one direction gave us 24.78 real FPS. Looking in another gave us 18.97. No movement input. Apparently sightseeing has a cover charge.
 
-Both runs start counting three summaries after the first interval with 2,000 draws per frame and keep intervals averaging at least 3,000 draws. FPS divides total real frames by total busy time with generation disabled. Other times use the median of available roughly five-second averages or reported percentiles. Three of 532's pre-submission samples were absent, including one dense sample. A hitch interval may contain multiple long frames. Intervals cannot establish a precise event count or one specific cause.
+## What we ran
 
-### Comparing similar workloads
+- Ryzen 9 5900HX, 32 GB RAM, GeForce RTX 3070 Laptop GPU, 8 GB VRAM. Windows 11 build 26300. NVIDIA 621.47 (32.0.16.2147).
+- Series S, borderless 1920 × 1080, DLSS Performance preset K at 960 × 544 internal, hardware RT with fast trace, ultra directional shadows, 60 FPS ceiling, crowd and traffic at 75%, dialogue gain +8 dB. No frame generation. Warm cache.
+- 3,977 MiB streaming pool and an existing 1,024 MiB NVIDIA shader heap profile. Setup leaves driver profiles alone. The launcher starts with the measured streaming pool on a detected RTX 3070 Laptop GPU and Auto elsewhere. You can change it in Graphics.
+- Same runtime binary for the control and treatments. The benchmark used a separate test harness, private copies of one save and extra GPU timing. The public launcher uses ordinary per-player startup and local session logs. It skips the lab hardware sampler, scripted input and timed exits.
 
-| Draws per frame | 532 real FPS (intervals) | 533 real FPS (intervals) |
-| --- | ---: | ---: |
-| 6,500 to 7,499 | 18.37 (65) | 18.29 (21) |
-| 7,500 or more | 17.17 (91) | 17.02 (8) |
+## Ten scripted trials
 
-533 had fewer of the very heavy scenes. The small pooled dense FPS increase disappears in both individual bands. There is no marker for driving. Excluding the first busy minute left 19.98 versus 19.97 FPS. These runs are observational, with different scene mixes, save positions and session lengths.
+Each configuration got two 80-second trials. Each trial yielded 15 full windows of about five seconds. Real FPS counts rendered frames over elapsed time. Busy windows averaged at least 3,000 draws per frame. Dense windows averaged at least 6,500. The worst frame is the slowest single reported frame in the sample.
 
-### Where the stalls remain
+| Enabled features | Real FPS | Busy FPS | Dense FPS | Preparation | Median window p95 | Worst frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 20.13 | 19.60 | 17.60 | 6.64 ms | 62.55 ms | 146.9 ms |
+| Direct constants, FP16 and RT index reuse | 19.24 | 19.24 | 17.46 | 8.89 ms | 62.25 ms | 90.0 ms |
+| RT index reuse | 19.14 | 19.14 | 16.50 | 6.36 ms | 62.85 ms | 77.2 ms |
+| Native FP16 | 20.05 | 20.05 | 17.83 | 6.58 ms | 60.80 ms | 79.6 ms |
+| Native FP16 and RT index reuse | **20.79** | **20.28** | **18.17** | **6.46 ms** | **59.55 ms** | **167.3 ms** |
 
-The median reported mip copy peak fell from 13.41 to 9.41 ms among intervals with a peak of 4 ms or more (431 of 453 versus 96 of 114). 533 recorded 201,881 uses of early texture preparation, 3,685 misses and 54,578 limited attempts. No extended descriptor ranges or gaps were recorded. There is no measured gain to credit to the larger history yet.
+The selected pair gained 0.66 real FPS overall and 0.57 in dense windows. It also hit a worse single hitch. Its two trial averages were 20.54 and 21.04 against 20.82 and 19.44 for the control. That spread makes the size of the improvement uncertain. The GPU averaged 1,465 versus 1,467 MHz across those pairs, with considerable variation inside individual runs.
 
-| End since first busy interval | Longest frame | Longest gap before submission | Longest gap after submission | Buffer send peak | Budget headroom |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 26.2 s | 330.6 ms | 131.60 ms | 5.27 ms | 88.42 ms | 1132 MiB |
-| 31.6 s | 370.6 ms | 128.85 ms | 5.94 ms | 76.25 ms | 1132 MiB |
-| 36.9 s | 279.4 ms | 105.63 ms | 4.98 ms | 48.40 ms | 1254 MiB |
-| 472.4 s | 255.2 ms | 161.40 ms | 9.69 ms | 7.61 ms | 933 MiB |
+**What shipped** — the runtime can use native half precision on supported devices and reuse validated indices during ray-tracing updates. Direct constants stay off. Enabling all three raised measured preparation time and lost frames on this route. Reuse alone also lost frames. This is why we keep a control even when a patch sounds brilliant at two in the morning.
 
-The first three intervals had no texture staging creations. The last had a 152.41 ms staging creation, three competing allocations that lost the race, and a 66.46 ms mirror pass over 1,430 requests. Each value is a separate peak in that interval. These timings cannot be added. Of 114 largest post-submission gaps, 112 followed a copy wait. The maximum was 9.69 ms and the tag does not measure copy-engine time.
+## The manual session
 
-1. **Split buffer timings first.** SmallSend covers two separate stretches around texture processing. Time buffer collection, tile mapping, command recording, queue execution and signal, readback and sparse work separately. Pair counts and bytes with the same slow invocation. Keep consumer fences intact. Avoid comparing the changed parent timing boundaries with 532.
-2. **Reduce redundant allocations.** Check for existing space again before a competing worker starts a new staging allocation. Test concurrent failure and cancellation, preserve ownership until all readers and GPU uses finish, and avoid blocking the submission thread behind a creator. The 152 ms outlier warrants a targeted test.
-3. **Target actual graphics time.** Dense graphics alone is about 45 ms against a 33.33 ms frame budget at 30 FPS. First compare the expensive draw groups in like-for-like scenes. A shorter CPU wait cannot by itself guarantee the target.
+The owner closed 556 normally with exit code zero. We excluded startup, the first three windows from the first 2,000-draw sample and windows below the busy threshold. The remaining 99 windows contained 10,147 frames over 508.313 seconds, or **19.96 real FPS**. The 25 dense windows contained 2,215 frames over 129.305 seconds, or **17.13 FPS**.
 
-### Memory
+- 21 of 99 busy windows contained at least one frame of 100 ms or longer. The worst frame was 153.3 ms. This counts affected windows. Multiple hitches can occur within one window.
+- First 30 busy windows averaged 21.78 FPS. The other 69 averaged 19.18. Scene mix changed, so this alone cannot establish a time-dependent slowdown.
+- Peak sampled device memory was 7,474 MiB. The process peaked at 20,436 MiB of sampled private memory. Device use includes other applications. Private memory measures committed space. Neither peak demonstrates a leak.
 
-| Median | 532 all | 532 first 114 busy intervals | 533 all 114 |
-| --- | ---: | ---: | ---: |
-| Device VRAM in MiB | 7,360 | 6,682 | 6,673 |
-| Process budget headroom in MiB | 413 | 1,020 | 1,161 |
-| Private RAM in GiB | 19.46 | 18.08 | 17.62 |
-| Resident working set in GiB | 15.74 | 14.97 | 9.85 |
-| Long frames at least 200 ms, affected intervals | 11 | 2 | 4 |
+## Two additional camera tests
 
-The first 114 intervals covered 585.25 and 585.36 seconds of busy play. Their VRAM difference is just 9 MiB and private memory fell about 476 MiB. Full-run raw peaks were 7,709 and 7,153 MiB of device memory and 21.12 and 19.33 GiB of private memory. The 533 working set rose to about 15.3 GiB late while private memory dipped. That is compatible with a change in residency. A long-session leak is neither confirmed nor ruled out. No severe hitch required a nearly full budget.
+We held still, turned right twice, then turned back in both trials. The same direction cost frames both times.
 
-The source HUD change is separate from both drives. See benchmark.json for aggregates and the four heavy intervals.
+| View | Real FPS | Draws per frame | Graphics | Grouped draws | Texture upload | RT build |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| After the second turn | 18.97 | 7,889 | 46.56 ms | 22.52 ms | 0.94 ms | 0.60 ms |
+| After returning | 24.78 | 4,010 | 34.23 ms | 11.99 ms | 0.96 ms | 0.60 ms |
+
+The denser view added 12.33 ms of graphics time. Grouped draws accounted for 10.53 ms of the difference. These timings overlap. Upload and RT build timings barely moved. GPU clocks also differed. The timed draw sample covered about 6.4% of grouped draw time. Mesh draws accounted for 86% of that sample including pixel shading. This cannot isolate foliage, shadows or any single type of geometry.
+
+A 30 FPS frame has 33.33 ms for everything. The dense view spent 46.56 ms on graphics alone. The next experiment is to label more of those draws and compare the expensive passes while preserving the picture. Selective mesh fallback remains untested.
+
+## Checks and history
+
+The runtime workspace reported 1,767 tests passed and 82 ignored. Separate hardware checks covered 80 FP16 values and 146 counted pipelines. Desktop tests covered 341 layout checks across nine pages and six window sizes, 19 setup checks, two sequential synthetic sessions on one profile, and isolated shader preparation. A stand-in executable tested setup and restart behavior. Gameplay measurements came from the runtime on the test laptop. A fresh Windows install and other GPUs still need independent testing.
+
+[Machine-readable measurements](benchmark.json) · [Earlier 533 findings](findings/533-FINDINGS.md) · [534 follow-up](findings/534.md) · [Attribution](CREDITS.md)

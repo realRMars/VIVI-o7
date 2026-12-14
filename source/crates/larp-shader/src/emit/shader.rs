@@ -96,6 +96,63 @@ pub const SHIFT_STRUCTURE: u32 = 0x80;
 /// of them.
 pub const SLOT_TABLES: u8 = 252;
 
+/// `t<SLOT_DIRECT_BASE + k>` in [`ROOT_CBV_SPACE`]: a root SRV the host
+/// binds at the constants of a table's constant view the shader reads only
+/// at offsets fixed in its code ([`super::DirectConstant`]), in place of
+/// that view's dword in the lists ([`SLOT_TABLES`]). Clear of the title's
+/// root parameters (below 64) and of every slot of ours above.
+pub const SLOT_DIRECT_BASE: u8 = 128;
+/// How many [`SLOT_DIRECT_BASE`] slots a shader may take.
+pub const MAX_DIRECT_SLOTS: u8 = 16;
+
+/// Whether root SRV `slot` is a table constant view's ([`SLOT_DIRECT_BASE`]).
+pub const fn is_direct_constant_slot(slot: u8) -> bool {
+    slot >= SLOT_DIRECT_BASE && slot < SLOT_DIRECT_BASE + MAX_DIRECT_SLOTS
+}
+
+/// Where the bytes a root SRV of a table's constant view reads lie
+/// (`larp-gpu`'s `draw::Constants`), for [`direct_plan`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DirectSource {
+    /// In the heap view of the card buffer: a list reads on to the buffer's end there.
+    Heap,
+    /// A host copy's bytes on the card, or a point-in-list copy of them: title memory
+    /// may not have them yet.
+    Card,
+    /// Bytes the CPU fills from title memory.
+    Cpu,
+}
+
+/// How a root SRV of a table's constant view reads `end` bytes ([`direct_plan`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DirectPlan {
+    /// At the view's bytes where they lie.
+    InPlace,
+    /// A copy of the view's first `copy` bytes, then zeros up to `end`: made on the
+    /// card for bytes on the card (`on_card`), filled from title memory otherwise.
+    Padded { copy: u64, on_card: bool },
+}
+
+/// How a root SRV of a table's constant view of `size` bytes reads the `end` bytes its
+/// shader reads, `room` bytes lying in its buffer from the view's first. A root SRV has
+/// no bounds, so it must read what the view's raw view in a list reads (`larp-gpu`'s
+/// `raw_at`): the view's bytes on to its size rounded up to 256, and zeros past that; in
+/// the heap view, on to the buffer's end. In place where every byte read is one of
+/// those; else a copy of the view's bytes with zeros after them.
+pub fn direct_plan(source: DirectSource, room: u64, size: u32, end: u32) -> DirectPlan {
+    let (size, end) = (u64::from(size), u64::from(end));
+    let readable = match source {
+        DirectSource::Heap => room,
+        DirectSource::Card | DirectSource::Cpu => room.min(size.next_multiple_of(256)),
+    };
+    if end <= readable {
+        return DirectPlan::InPlace;
+    }
+    // (Past the heap view's end only: all the buffer has left, as the list read it.)
+    let copy = if source == DirectSource::Heap { room } else { size.min(end).min(room) };
+    DirectPlan::Padded { copy, on_card: source != DirectSource::Cpu }
+}
+
 /// The bit of a constant view's dword in a table's list ([`SLOT_TABLES`])
 /// that says its constants lie in title memory the card reads in place.
 pub const CONSTANTS_IN_HEAP: u32 = 1 << 31;
@@ -233,6 +290,8 @@ pub(crate) mod flags {
     pub const GRAPHICS_UAVS: u64 = 1 << 16;
     pub const WAVE_OPS: u64 = 1 << 19;
     pub const BARYCENTRICS: u64 = 1 << 22;
+    pub const LOW_PRECISION_PRESENT: u64 = 1 << 5;
+    pub const NATIVE_LOW_PRECISION: u64 = 1 << 23;
     pub const INT64: u64 = 1 << 20;
     pub const ATOMIC_TYPED64: u64 = 1 << 27;
     pub const ATOMIC_HEAP64: u64 = 1 << 32;
@@ -803,6 +862,12 @@ impl Shader {
         self.op(block, "discard", Attr::NoUnwind, self.t.void, 82, &[kill]);
     }
 
+    /// A native DXIL half, declaring support in the container metadata.
+    pub fn half(&mut self) -> Ty {
+        self.flags |= flags::NATIVE_LOW_PRECISION | flags::LOW_PRECISION_PRESENT;
+        self.m.half()
+    }
+
     /// The finished container.
     pub fn finish(mut self) -> Vec<u8> {
         let ud_size = (self.user_data * 4).next_multiple_of(16);
@@ -817,6 +882,7 @@ impl Shader {
             for (flag, used) in [
                 (flags::WAVE_OPS, used.wave_ops),
                 (flags::INT64, used.int64),
+                (flags::NATIVE_LOW_PRECISION | flags::LOW_PRECISION_PRESENT, used.native_low_precision),
                 (flags::TYPED_UAV_LOADS, used.typed_uav_loads),
                 (flags::RESOURCE_HEAP, used.heap_views),
                 (flags::SAMPLER_HEAP, used.heap_samplers),
@@ -1172,6 +1238,9 @@ impl Shader {
         if self.flags & flags::INT64 != 0 {
             features |= 0x8000;
         }
+        if self.flags & flags::NATIVE_LOW_PRECISION != 0 {
+            features |= 0x4_0000;
+        }
         if self.flags & flags::BARYCENTRICS != 0 {
             features |= 0x2_0000;
         }
@@ -1275,6 +1344,78 @@ impl Shader {
 mod tests {
     use super::*;
     use crate::emit::bitcode::{Bin, Term};
+
+    /// What a read of byte `x` gives: the buffer's byte there, zero, or (past a root
+    /// SRV's buffer) nothing defined.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Read {
+        Byte,
+        Zero,
+        Undefined,
+    }
+
+    /// The first byte of a view of `size` bytes, `room` to its buffer's end, that `plan`
+    /// reads otherwise than the view's raw view in a list does, of the `end` a shader
+    /// reads. A list reads the buffer's bytes up to the view's size rounded up to 256
+    /// (in the heap view: up to the buffer's end) and zeros past them; between the size
+    /// and its rounding lie no bytes of the view, and zeros will do as well.
+    fn differs(plan: DirectPlan, source: DirectSource, room: u64, size: u32, end: u32) -> Option<u64> {
+        let (size, end) = (u64::from(size), u64::from(end));
+        let reach = if source == DirectSource::Heap { room } else { room.min(size.next_multiple_of(256)) };
+        let listed = |x| if x < reach { Read::Byte } else { Read::Zero };
+        let planned = |x| match plan {
+            DirectPlan::InPlace if x < room => Read::Byte,
+            DirectPlan::InPlace => Read::Undefined,
+            DirectPlan::Padded { copy, .. } if x < copy => Read::Byte,
+            DirectPlan::Padded { .. } => Read::Zero,
+        };
+        let marks = [0, size, size.next_multiple_of(256), room, end];
+        let mut at: Vec<u64> = marks.iter().flat_map(|&m| [m.saturating_sub(1), m]).filter(|&x| x < end).collect();
+        at.sort_unstable();
+        at.into_iter()
+            .find(|&x| planned(x) != listed(x) && !(planned(x) == Read::Zero && (size..reach).contains(&x) && source != DirectSource::Heap))
+    }
+
+    /// A root SRV of a table's constant view reads what the view's raw view in a list
+    /// reads, wherever the bytes lie and however far the shader reads; bytes on the card
+    /// are copied on the card (title memory may not have them). #3458's head bound bytes
+    /// on the card in place on to their buffer's end, and read the buffer's next bytes
+    /// where a list read zeros: the check tells.
+    #[test]
+    fn a_root_srv_of_a_constant_view_is_planned_to_read_what_a_list_reads() {
+        use DirectSource::{Card, Cpu, Heap};
+        let head = |source, room: u64, size: u32, end: u32| {
+            let reach = if source == Cpu { room.min(u64::from(size).next_multiple_of(256)) } else { room };
+            if u64::from(end) <= reach {
+                DirectPlan::InPlace
+            } else {
+                DirectPlan::Padded { copy: u64::from(size.min(end)), on_card: false }
+            }
+        };
+        let mut head_differs = 0;
+        for source in [Heap, Card, Cpu] {
+            for size in [4u32, 16, 252, 256, 260, 512, 4096, 65536] {
+                for end in [4u32, 16, 256, 260, 512, 516, 4096, 65536] {
+                    let rounded = u64::from(size).next_multiple_of(256);
+                    for room in [rounded, rounded + 256, 1 << 20] {
+                        let plan = direct_plan(source, room, size, end);
+                        assert_eq!(differs(plan, source, room, size, end), None, "{source:?} {room} {size} {end}: {plan:?}");
+                        if let DirectPlan::Padded { copy, on_card } = plan {
+                            assert!(copy <= room && copy <= u64::from(end), "{source:?} {room} {size} {end}: {plan:?}");
+                            assert_eq!(on_card, source != Cpu);
+                        }
+                        head_differs += usize::from(differs(head(source, room, size, end), source, room, size, end).is_some());
+                    }
+                }
+            }
+        }
+        assert!(head_differs > 0, "the check cannot tell #3458's head's plan from a list's reads");
+        // The common case costs nothing: a view read within its size is bound in place.
+        assert_eq!(direct_plan(Card, 1 << 20, 512, 48), DirectPlan::InPlace);
+        assert_eq!(direct_plan(Card, 1 << 20, 16, 512), DirectPlan::Padded { copy: 16, on_card: true });
+        assert_eq!(direct_plan(Cpu, 1 << 20, 16, 512), DirectPlan::Padded { copy: 16, on_card: false });
+        assert_eq!(direct_plan(Heap, 1 << 20, 16, 512), DirectPlan::InPlace);
+    }
 
     fn slow_op(
         s: &mut Shader,
