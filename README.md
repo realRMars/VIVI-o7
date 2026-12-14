@@ -1,6 +1,12 @@
 # VIVI o7
 
-**[Download the Windows x64 installer](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.0/VIVI-o7-Setup.exe)** · [Release and checksums](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.0) · [Setup guide](INSTALL.md) · [Benchmarks](FINDINGS.md) · [Report a run](https://github.com/realRMars/VIVI-o7/issues/new?template=play-report.md)
+**[Download stable 1.3.0 for Windows x64](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.0/VIVI-o7-Setup.exe)** · [Release and checksums](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.0) · [Setup guide](INSTALL.md) · [Benchmarks](FINDINGS.md) · [Report a run](https://github.com/realRMars/VIVI-o7/issues/new?template=play-report.md)
+
+**[Try the 560 preview](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.1-preview.1)** · [Preview setup](https://github.com/realRMars/VIVI-o7/blob/v1.3.1-preview.1/INSTALL.md) · [560 play report](https://github.com/realRMars/VIVI-o7/issues/new?template=play-report.md&title=%5BPlay%20report%5D%20560%20preview%20-%20) · [Community reports](https://vi.hails.app/port/realrmars-vivi-o7/)
+
+The preview installs alongside stable with its own profile and shader cache. It keeps the renderer we drove in 559 and adds thermal lights to the detailed F9 counter. [Read the 559 results and test limits](https://github.com/realRMars/VIVI-o7/blob/v1.3.1-preview.1/FINDINGS.md).
+
+**Got ten minutes?** Try a busy street on foot and behind the wheel. Tell us whether it loaded, how it ran and if you could save and reload. A clean run helps too. [Check existing reports](https://github.com/realRMars/VIVI-o7/issues) or use the play report above. Include your hardware, settings, real FPS and time played. Keep personal paths, raw logs and saves private.
 
 Our laptop passed the benchmark standing still. Then we turned the camera. Apparently the expensive peripheral was the right stick.
 
