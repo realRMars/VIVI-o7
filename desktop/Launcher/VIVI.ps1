@@ -12,23 +12,23 @@ $script:page='Home'
 function Test-ViviFile([string]$path,[string]$digest) {
     if(!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-FileHash -LiteralPath $path).Hash -cne $digest){throw "Verify the local copy of $([IO.Path]::GetFileName($path))."}
 }
-Test-ViviFile $layout '9FC49D515B3D96992F89A9831445FE4C6E0A1BA65BE297B00CAF46C15259F976'
+Test-ViviFile $layout '61262FB9DB0A8B45B434801F5ABF747406FBE30A3119F4F5085647D9C8E0B694'
 Test-ViviFile $profileLib 'E4FEF3DDC22794E9729BBDD1E61C14D68D7C1AA8F4D7070EA519F90BFC9072DE'
 . $profileLib
 
 $portableScript=Join-Path $dir 'Portable.ps1'
-Test-ViviFile $portableScript 'FCDC711E07492587B47A74A204DF4DA276A72029C24B997696A0BA16CAB0ED1F'
+Test-ViviFile $portableScript '639381C50AF4E3487798D96EFE15A659561AFCE35F2A5F77D13FC113259C36A7'
 . $portableScript
-$runtimeHash='169D3CED379C4D6CA83D5C1DF920E13319A14BB480C49823E304CA9C9B399F41'
+$runtimeHash='F09CF12C8EAAB53F50676B213A389DF9531E506545F35340ACF10F517D7D1D63'
 $private=$false
 $script:trial=$false
 if(($AfterPlay -and $AfterPrepare) -or ($SessionFailed -and !$AfterPrepare) -or (($AfterPlay -or $AfterPrepare) -and ($private -or $Preview -or $Check -or $ReturnId -cnotmatch '\A[0-9]{8}-[0-9]{9}-[0-9a-f]{32}\z')) -or
    (!$AfterPlay -and !$AfterPrepare -and $ReturnId)){throw 'Unexpected session return arguments.'}
-$viviVersion='1.3.0'
+$viviVersion='1.3.1'
 $publicKey='MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAuyl0e8ZRtjt7blSrn6mgZaez7z1UMSna+2vZm7vFfxtucUqRSeGRNtp85IHvfChOOfoH+O3IN0QE946tOxTEL4DZkwhWv4zUF523jg5C5FZfEazphBaiNJI2U12x7Eq1xXBCxY4OtSJBfW5jX2GKd3JASLBg/7IyztTkHAp+uYPjldbDoEdlgNB0l66ua346giTgrWZLI6AM33uE6/fq3jbB9fKB8QIRHaV0o0IuPo8FkQo6N5EjXRetUTe6mRejwzSj3ZL3zRiWeLIrbgDr3N/MWM148K71Lc0Q52U9PgIMQl5naTc1uWI6z1ymu4Bmtby6KmqbDh7KnTATu65fXG42KN+GB+NvMEFewIF0WQdvcWfi8CuNzfcwQKsgyXIzwyi7Hn0AwOFG/5tTIYPXypfFeldHb2X4gZQ034wRVuxwwX1LMhVZU8ONmABYYuTjuVrGSr+4lLHnd9mEHZF+rPBPxVhfyhoEfG2T9CQ6zHSz+fEEbjPlO3h017CbFGIJAgMBAAE='
 $componentHashes=@{
     'Updates.ps1'='D26F27FAD9DF45D7E2D9112E364291B5C47D98A39304E9818FB64C2DB80E211A'
-    'Portable.ps1'='FCDC711E07492587B47A74A204DF4DA276A72029C24B997696A0BA16CAB0ED1F'
+    'Portable.ps1'='639381C50AF4E3487798D96EFE15A659561AFCE35F2A5F77D13FC113259C36A7'
     'Install.ps1'='3AFF6B0F66D4E35659F18F8D17B603A1C317B08655F6FF52E1D5742ED9A3C0B3'
 }
 foreach($k in $componentHashes.Keys){ Test-ViviFile (Join-Path $dir $k) $componentHashes[$k] }
@@ -238,7 +238,7 @@ $pcInfo=if(!$Check){Get-ViviSystemDetails}
 function Read-ViviStarter {
     $starter=Get-ViviDefaults
     if(!$private){
-        # Start with the measured 556 profile. Other adapters get the portable upscaler.
+        # Start with the measured 559 profile. Other adapters get the portable upscaler.
         if($hardware.Card.Name -match 'RTX 3070 Laptop GPU'){$starter.stream_pool='3977'}
         $starter.dry_gain='8' 
         $starter.directional_shadow_quality='ultra' 
@@ -298,7 +298,7 @@ function Set-SetupView {
     $fsr=Get-ViviLibrary $rootBin 'fsr\amd_fidelityfx_upscaler_dx12.dll'
     (View Libraries).Text=if($rootBin){"Direct3D 12   $d3d      •      DLSS   $dlss      •      FSR   $fsr"}else{'Select the VIVI runtime to see installed versions.'}
     (View Libraries).ToolTip='Installed files only. The runtime checks support on the active GPU at launch.'
-    (View RunTag).Text="VIVI o7    /    v$viviVersion"
+    (View RunTag).Text="VIVI o7    /    PREVIEW 560"
 
     try{
         if($cachePath -and [IO.Directory]::Exists($cachePath)){
@@ -946,7 +946,7 @@ function Draw-Placement {
     (View SmallStats).Visibility=if($detail -or $big){'Visible'}else{'Collapsed'}
     (View MoreStats).Visibility=if($big){'Visible'}else{'Collapsed'}
     $scale=[double]$p.panel_scale/100
-    $w,$h,$pad=if($big){288,405,12}elseif($detail){(222*1080/941),(55*1080/941),17}else{(138*1080/941),(38*1080/941),17}
+    $w,$h,$pad=if($big){288,422,12}elseif($detail){(222*1080/941),(55*1080/941),17}else{(138*1080/941),(38*1080/941),17}
     $w=$s.Width=[Math]::Ceiling($w*$scale)
     $h=$s.Height=[Math]::Ceiling($h*$scale)
     $dx=1920-$w; $dy=1080-$h
@@ -1282,7 +1282,29 @@ foreach($kind in 'Runtime','Title'){
     })
 }
 
-$guideText=(View HudHint).Text
+$guideText='Illustrative HUD at 1080p. F9 details show thermal limits. Green means clear, red means active and gray means no reading. Hover here for setup.'
+$thermalTip=@'
+Thermal lights in the detailed counter
+CPU HTC or LIM means the processor reports a thermal limit.
+CPU EXT means the signal came from outside the processor.
+GPU LIM means NVIDIA reports a thermal slowdown.
+Gray N/A means the sensor is missing or stale.
+
+To enable CPU readings, open HWiNFO Sensors and click the gear.
+Select Main Settings below Change Font, then General / User Interface.
+Check Shared Memory Support, press OK and leave Sensors running.
+The GPU light uses the installed NVIDIA driver independently.
+The preview is illustrative. Live readings appear in game.
+'@
+(View HudHint).Text=$guideText
+foreach($target in 'HudHint','Value_perf_overlay','MoreStats'){
+    (View $target).ToolTip=$thermalTip
+    [System.Windows.Controls.ToolTipService]::SetShowDuration((View $target),30000)
+}
+# Use a sample pair in the existing preview row. Only the in-game panel reads live flags.
+$example=(View MoreStats).Children[2]
+$example.Text='● CPU   ● GPU'
+$example.Foreground='#64EB8E'
 (View BackdropButton).Add_Click({
     if($Preview){return}
     try{

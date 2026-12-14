@@ -378,6 +378,8 @@ fn sleeps(frames: f64) {
 /// Behind the report of the card's time: the sums here since the last
 /// report, `frames` being the frames of that time.
 pub(crate) fn report(frames: f64) {
+    wake::report_jobs();
+    crate::heapfeed::report_folds();
     crate::mesh_capacity::report(frames);
     crate::draw::report_depth_work();
     crate::submitzones::slow::report();

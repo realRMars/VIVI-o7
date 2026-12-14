@@ -91,6 +91,29 @@ impl Usage {
     }
 }
 
+fn amendment(used: u64, current: bool, offset: u64, len: u64, delta: u64, size: u64) -> Option<(u64,u64)> {
+    if size == 0 || delta > len || offset.checked_add(len)? > used || used > ARENA { return None; }
+    let at = offset.checked_add(delta)?;
+    let end = at.checked_add(size)?;
+    if end <= used && end <= offset + len { return Some((at,used)); }
+    if !current || size > ARENA_PIECE_MOST || end > ARENA || (offset+len).next_multiple_of(16) != used {
+        return None;
+    }
+    Some((at,end.next_multiple_of(16)))
+}
+
+#[test]
+fn scopes_never_cross_unsent_tail() {
+    assert_eq!(amendment(32,true,16,11,11,4),Some((27,32)));
+    assert_eq!(amendment(32,true,16,11,8,20),Some((24,48)));
+    assert_eq!(amendment(64,false,16,11,3,5),Some((19,64)));
+    assert_eq!(amendment(64,true,16,11,3,20),None);
+    assert_eq!(amendment(32,false,16,11,11,5),None);
+    assert_eq!(amendment(32,true,16,11,12,2),None);
+    assert_eq!(amendment(ARENA,true,ARENA-16,16,16,1),None);
+    assert_eq!(amendment(16,true,0,16,16,u64::MAX),None);
+}
+
 /// A user's arenas.
 pub(crate) struct Staging {
     // Keep indices stable while queued pieces still refer to them.
@@ -185,6 +208,20 @@ impl Staging {
             }
             None => self.cut(len),
         }
+    }
+
+    /// Reuse only an undrained heap entry under its owner's lock. A write
+    /// can replace part of it or extend its very last cut into free space.
+    /// Never map or inspect a previously submitted piece to compare bytes.
+    pub(crate) fn amend_feed(&mut self, index: usize, buffer: &ID3D12Resource,
+        offset: u64, len: u64, delta: u64, size: u64) -> Option<*mut u8> {
+        let a = self.arenas.get_mut(index)?.as_mut()?;
+        if a.usage.waiting == 0 || &a.buffer != buffer { return None; }
+        let (at, end) = amendment(a.used, self.current == Some(index), offset, len, delta, size)?;
+        a.used = end;
+        // SAFETY: the caller owns the pending entry under the feed lock.
+        // The returned subrange is checked against the mapped arena below.
+        Some(unsafe { a.data.add(at as usize) })
     }
 
     fn has_room(&self, piece: u64) -> bool {

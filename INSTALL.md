@@ -1,10 +1,10 @@
-# VIVI o7 · Windows x64 · 1.3.0
+# VIVI o7 · Windows x64 · 560 preview
 
-**Start with VIVI-o7-Setup.exe.** The update ZIP feeds the updater. The source archives feed developers. Neither feeds the potato.
+Download **VIVI-o7-Setup.exe** from the [560 preview](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.1-preview.1). Use the separate **VIVI o7 Preview** folder and shortcut. The preview has its own player data, so expect a fresh shader build. To continue a save, back up your stable profile first and use **Your system → Import saves**. For the previous version, launch the original shortcut or use [stable 1.3.0](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.0).
 
 ## What to bring
 
-- A current 64-bit Windows PC, .NET Framework 4.8, a modern DirectX 12 GPU with enhanced barriers, mesh shaders and hardware ray tracing, and a current driver. The measured configuration is in the [results](https://github.com/realRMars/VIVI-o7/blob/v1.3.0/FINDINGS.md). Other hardware can behave differently.
+- A current 64-bit Windows PC, .NET Framework 4.8, a modern DirectX 12 GPU with enhanced barriers, mesh shaders and hardware ray tracing, and a current driver. The measured configuration is in the [results](https://github.com/realRMars/VIVI-o7/blob/v1.3.1-preview.1/FINDINGS.md). Other hardware can behave differently.
 - PowerShell 7.2 or later installed for x64 in Program Files. The wizard offers **Install PowerShell 7** and **Visual C++ x64**. If Windows Package Manager is unavailable, use [Microsoft’s x64 MSI](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows). Finish the Microsoft installer and press **Check again**.
 - Your own complete, compatible, unpacked files on a local drive. Locate the original x64 executable beside `MicrosoftGame.config`. Leave the manifest and data folders together. This build supports a specific layout. Selecting an arbitrary program will fail. No commercial content, access keys or saves come with VIVI.
 - Roughly 850 MiB free for installation and several extra GiB on your Windows profile drive. Shader caches, backups and reports grow over time. Use only files you have permission to use.
@@ -18,6 +18,8 @@
 5. First compilation can take a long time. You can use **Prepare shaders** first. It uses a separate temporary profile and shares the cache. Later starts are usually faster. New scenes, driver updates and changes in graphics can still cause compilation.
 6. Close the program normally. The launcher waits in the tray while you play. After the runtime exits it returns to Overview. A short session may have too few samples for the graph. Check the results, then press **Play Again**. Leave the tray helper running while you play. Ending it can interrupt the session.
 
+The optional compute path checks two specific mesh workloads on supported NVIDIA hardware. It needs a compatible x64 DXIL validator from the Windows SDK. Without that check, VIVI keeps native mesh rendering. The other buffer fixes still apply.
+
 ## A good starting point
 
 Try Series S, 1080p borderless and frame generation off. The starter selects DLSS Performance on detected RTX GPUs and FSR on other adapters. The RTX 3070 Laptop GPU starts with the measured 3,977 MiB streaming pool. Other GPUs start on Auto. If memory pressure or stutter rises, use Auto. The 60 FPS limit is a ceiling. Our test laptop has yet to introduce itself to that ceiling.
@@ -28,12 +30,18 @@ Try Series S, 1080p borderless and frame generation off. The starter selects DLS
 - **Import saves** in **Your system** checks the profile and backs up the current set before replacement. Keep your own backup too. **Mods & patches** starts with external code off. Only enable files you trust. They run with your permissions.
 - **Updates & help** includes optional automatic stable updates, release notes and issue links. Automatic checks start off. Updates use a signed manifest. The Windows installer and update signature are separate.
 
+## Thermal lights in F9
+
+Press F9 for the detailed counter. Green means the current flags are clear. Red means a limit is active. Gray means unavailable. CPU HTC and LIM report processor throttling. EXT means an external signal reached the processor. GPU LIM reports an NVIDIA thermal slowdown.
+
+For the Ryzen CPU flags, open [HWiNFO](https://www.hwinfo.com/) Sensors and click the gear. Choose **Main Settings** below **Change Font**, then **General / User Interface → Shared Memory Support**. Leave Sensors running or minimized. The [free edition](https://www.hwinfo.com/licenses/) turns sharing off after 12 hours. The independent GPU light needs a supported NVIDIA driver and one visible NVIDIA GPU. Brief events can occur between samples. VIVI changes no thermal controls.
+
 ## Your files and troubleshooting
 
-Settings, saves, cache and session logs live under `%LOCALAPPDATA%\VIVI o7\Player`. Back up this folder before changing installations. Keep original files intact. Setup avoids overwriting an existing installation. Use **Updates & help** for later versions.
+Settings, saves, cache and session logs live under `%LOCALAPPDATA%\VIVI o7 Preview\Player`. Back up this folder before changing installations. Keep original files intact. Setup avoids overwriting an existing installation. Use **Updates & help** for later versions.
 
 If verification fails, check the selected paths and the exact support release. If an interrupted run leaves a pending session, close any remaining instances and restart Windows before seeking help. Avoid deleting session markers or replacing DLLs piecemeal.
 
 [Report an issue](https://github.com/realRMars/VIVI-o7/issues). Include VIVI version, hardware, driver, settings, cold or warm cache and the shortest reproduction. Share aggregate numbers and redacted error text only. Keep raw logs, names, personal paths, screenshots, original files, saves and cache private. If the whole PC restarts, stop testing and describe that separately from an application crash.
 
-[Source and credits](https://github.com/realRMars/VIVI-o7/tree/v1.3.0) · GPL-3.0-or-later · [Support VIVI](https://buymeacoffee.com/realrmars)
+[Source and credits](https://github.com/realRMars/VIVI-o7/tree/v1.3.1-preview.1) · GPL-3.0-or-later · [Support VIVI](https://buymeacoffee.com/realrmars)

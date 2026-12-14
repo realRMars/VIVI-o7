@@ -1,50 +1,27 @@
-# VIVI o7
+# VIVI o7 560 Preview · Check Engine
 
-**[Download the Windows x64 installer](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.0/VIVI-o7-Setup.exe)** · [Release and checksums](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.0) · [Setup guide](INSTALL.md) · [Benchmarks](FINDINGS.md) · [Report a run](https://github.com/realRMars/VIVI-o7/issues/new?template=play-report.md)
+[Download the Windows x64 installer](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/VIVI-o7-Setup.exe) · [Checksums](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/SHA256SUMS.txt) · [Setup guide](https://github.com/realRMars/VIVI-o7/blob/v1.3.1-preview.1/INSTALL.md) · [Stable 1.3.0](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.0)
 
-Our laptop passed the benchmark standing still. Then we turned the camera. Apparently the expensive peripheral was the right stick.
+VIVI o7 is a Windows x64 compatibility runtime and launcher for one supported file layout. It brings together work from LarpCity, VODKA, BandAid and the NoMesh project. The first machine we built it for was an 8 GiB laptop GPU that had a very strong opinion about busy scenery.
 
-VIVI o7 is a Windows compatibility runtime and launcher built on LarpCity. We’re chasing smoother real frames on laptops with limited graphics memory. **Version 1.3.0 is based on test 556.** It includes the runtime, a setup wizard, a lime FPS counter, live controls and an end-of-session graph. The big number is real FPS. Generated frames get their own explanation.
+My semi keeps breaking down. Every time I think I can afford a new laptop fan, the truck finds out I have money. So my broke ass put a check-engine light in VIVI.
 
-## Start here
+I kept turning the camera toward the busiest part of the scene and watching the frame rate fall apart. We tried changing the resolution, moving work between threads and teaching the renderer to quit looking up the same things over and over. Run 559 was the first one in a while where I wanted to keep playing. That's the version I kept under the hood for 560.
 
-1. Download **VIVI-o7-Setup.exe**. Check its SHA-256 against the [release checksums](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.0/SHA256SUMS.txt). The installer has no Windows publisher certificate. The update manifest has a separate signature.
-2. Use a current Windows x64 PC with .NET Framework 4.8, PowerShell 7.2+ x64 and a modern DX12 GPU supporting enhanced barriers, hardware ray tracing and mesh shaders. Setup checks prerequisites and offers Microsoft installers.
-3. Let Setup fetch and verify the pinned support package, or point it at the matching LarpCity v1.3.1 Windows FULL archive or its bin folder. **Bring your own complete, compatible files.** Choose the x64 executable beside `MicrosoftGame.config`. Keep the whole folder together. No commercial content is supplied.
-4. Open **VIVI o7**. Confirm **Your system**, press **Apply**, then **Play**. First compilation can take a while. The cache usually makes the next start faster. When you close the session, the launcher comes back with your results and **Play Again**.
+## Getting started
 
-You can import saves, prepare shaders, change the position of the counter and opt into stable updates. Your profile and logs stay local. The updater ZIP is for VIVI. The source ZIP is for developers. The installer is for people who have already met enough ZIP files today.
+Use **VIVI-o7-Setup.exe** for a separate **VIVI o7 Preview** installation. You need your own compatible files. The wizard checks prerequisites and can fetch the matching support libraries. This preview starts with its own profile and shader cache. Back up your saves before using **Your system → Import saves**. The first compile can take a while. Keep the old shortcut if you want to go back.
 
-## Why we Frankenstein ports
+Press **F9** until you see the detailed counter. Green means the sampled flags are clear, red means a flag is active, and gray means we don't have a current reading. For CPU lights, leave HWiNFO Sensors running with Shared Memory Support enabled. The NVIDIA light works independently. The lights only read sensors.
 
-One fork did a good job keeping the GPU fed. Another showed a better way to bind render targets. A third had a counter we could actually read. Switching between whole builds changed too many things at once, so we brought individual ideas into one runtime, tested them on the same laptop and kept a record of the misses.
+Setup needs a modern GPU with mesh shaders, enhanced barriers and hardware ray tracing. PowerShell 7.2 or newer and the x64 Visual C++ runtime are required. See [installation](INSTALL.md) for the exact support archive, prerequisites and player data locations. No commercial content is included.
 
-| Where we looked | What we learned |
-| --- | --- |
-| LarpCity, CNF, VIctory and Darner | The translation layer, device support, graphics and audio work gave us a starting point. |
-| VODKA and Gimzzy | A compact counter, descriptor reuse, submission scheduling and a preference for faster ray traversal were worth investigating. |
-| BandAid | Its render-target handling gave us a useful comparison when repeated binding was expensive. |
-| cs2.c | Reusing temporary storage and checking optimized output against a reference transferred well. Its FPS figures stayed home. |
-| VIVI | We added upload batching, timing and stall analysis, a per-player launcher, save import, shader preparation, local reports and a verified update path. |
+## What we saw on the laptop
 
-[Credits, source links and inherited notices](CREDITS.md) explain which projects supplied code and which informed the experiments. The owner tested by hand and called out regressions. OpenAI Codex (GPT-6) assisted with implementation, scripted tests, packaging and analysis.
+The RTX 3070 Laptop averaged **21.97 real FPS** in 559, up from 17.33 in 558 with frame generation off. About 28% of the measured windows had a frame of 100 ms or more, down from 65%. The worst frame still took **804 ms**. I could feel that one.
 
-## Meet the potato
+My Ryzen 9 5900HX has been throttling intermittently. The drives differed in length and scenery, and the new lights came along after we measured them. I can't tell you which hitches came from the laptop. Your numbers may look different. We're still chasing 30 real FPS.
 
-A Ryzen 9 5900HX, 32 GB RAM and an RTX 3070 Laptop GPU with 8 GB VRAM are doing the work. The chassis also doubles as a very small, very loud weather station.
+[Results and tradeoffs](FINDINGS.md) · [Benchmark data](benchmark.json) · [Source build](BUILD.md) · [Credits and notices](CREDITS.md) · [License](LICENSE)
 
-| Test | Real FPS | Dense scenes | Worst frame |
-| --- | ---: | ---: | ---: |
-| Scripted control, two trials | 20.13 | 17.60 | 146.9 ms |
-| Native FP16 and RT index reuse, two trials | 20.79 | 18.17 | 167.3 ms |
-| Manual 556, busy gameplay | 19.96 | 17.13 | 153.3 ms |
-
-All three used DLSS Performance with RT on and frame generation off. **We haven’t reached 30 real FPS.** The scripted pair raised the average by 0.66 FPS and still produced the worst individual frame. The longer manual session covered different scenes. [See the measurements, settings and limitations](FINDINGS.md).
-
-You’re most likely to find this useful if you have a similar 8 GB laptop GPU, want to understand why motion feels uneven, or like comparing settings without guessing which session you just played. Other GPUs are welcome. We have measurements from one machine. If a view turns your FPS into a slideshow, tell us what changed in the frame count, camera direction and memory pressure. A repeatable slowdown beats an especially flattering screenshot.
-
-## Project
-
-[How to build](BUILD.md) · [Runtime source changes](source/) · [Desktop source](desktop/) · [GPL-3.0-or-later](LICENSE) · [Buy the potato a coffee](https://buymeacoffee.com/realrmars)
-
-Independent community project. Use only files you have permission to use. Please keep personal information, commercial content, raw logs, save data and third-party binaries out of issues and pull requests.
+[Report a bug or suggest a change](https://github.com/realRMars/VIVI-o7/issues) · [Buy me a coffee](https://buymeacoffee.com/realrmars)

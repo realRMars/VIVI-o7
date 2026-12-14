@@ -1,5 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="VIVI o7   /   Setup" Width="890" Height="640" Background="#0E1012" Foreground="#F5F6F7" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize">
+ Title="VIVI o7 Preview   /   Setup" Width="890" Height="640" Background="#0E1012" Foreground="#F5F6F7" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize">
  <Window.Resources>
   <Style TargetType="TextBlock">
    <Setter Property="Foreground" Value="#D4DADF"/><Setter Property="FontSize" Value="14"/>
@@ -51,7 +51,7 @@
    </StackPanel>
    <StackPanel VerticalAlignment="Bottom">
     <TextBlock Text="PLAYER EDITION" Style="{StaticResource label}"/>
-    <TextBlock Text="1.3.0    /    x64" FontFamily="Consolas"/>
+    <TextBlock Text="560 PREVIEW    /    x64" FontFamily="Consolas"/>
     <TextBlock Text="Local files stay local." Foreground="#AAB3BB" FontSize="12" Margin="0,10,0,0"/>
    </StackPanel>
   </Grid></Border>
@@ -93,8 +93,8 @@
      <TextBlock Text="Choose the x64 title executable beside MicrosoftGame.config in your complete, unpacked folder. An archive or a shortcut won’t work." Margin="0,8,0,0" FontSize="13"/>
      <TextBlock Text="04    /    NEW VIVI INSTALLATION FOLDER" Style="{StaticResource label}"/>
      <DockPanel><Button DockPanel.Dock="Right" Name="BrowseFolder" Content="Choose parent"/><TextBox Name="Destination" IsReadOnly="True"/></DockPanel>
-     <TextBlock Text="Choose a writable parent folder on a local drive. Setup creates a new VIVI o7 folder and leaves existing installations untouched." Margin="0,8,0,0" FontSize="13"/>
-     <CheckBox Name="Shortcut" Content="Create a VIVI o7 desktop shortcut if one doesn’t already exist" IsChecked="True"/>
+     <TextBlock Text="Choose a writable parent folder on a local drive. Setup creates a new VIVI o7 Preview folder and leaves existing installations untouched." Margin="0,8,0,0" FontSize="13"/>
+     <CheckBox Name="Shortcut" Content="Create a VIVI o7 Preview desktop shortcut if one doesn’t already exist" IsChecked="True"/>
      <CheckBox Name="Later" Content="I’ll select my title later in Your system"/>
     </StackPanel>
     <StackPanel Name="ReviewPage">
@@ -104,7 +104,7 @@
       <TextBlock Name="Summary" FontSize="13" LineHeight="20" MaxHeight="145" TextTrimming="CharacterEllipsis"/>
      </Border>
      <TextBlock Text="The first launch may take several minutes while shaders compile. Future launches reuse that cache. After an update, some shaders may need to compile again." Margin="0,13,0,0"/>
-     <TextBlock Text="Automatic updates start off. You can opt in under Updates &amp; help. Player data stays in %LOCALAPPDATA%\VIVI o7\Player." FontSize="13" Margin="0,9,0,0"/>
+     <TextBlock Text="Automatic updates start off. You can opt in under Updates &amp; help. Player data stays in %LOCALAPPDATA%\VIVI o7 Preview\Player." FontSize="13" Margin="0,9,0,0"/>
     </StackPanel>
     <StackPanel Name="DonePage">
      <TextBlock Text="Your files are in place. Open VIVI o7, check Your system and Graphics, then choose Apply and Play. The first shader build can take a while."/>

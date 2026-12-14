@@ -1,4 +1,4 @@
-# Building VIVI o7 1.3.0
+# Building VIVI o7 560 Preview (v1.3.1-preview.1)
 
 For normal installation use [the wizard](INSTALL.md). This page is for developers. All build steps are independent of commercial files, saves, installed drivers' caches and test recordings.
 
@@ -11,7 +11,7 @@ Use Windows x64, Git, Rust 1.98.1 for x86_64-pc-windows-msvc, Visual Studio C++ 
 ```powershell
 $ErrorActionPreference = 'Stop'
 $meta = Get-Content -Raw .\SOURCE.json | ConvertFrom-Json
-$work = Join-Path (Split-Path $PWD -Parent) 'vivi-build-130'
+$work = Join-Path (Split-Path $PWD -Parent) 'vivi-build-560'
 if (Test-Path -LiteralPath $work) { throw 'Choose a new destination.' }
 git clone --branch v1.3.1 --depth 1 https://github.com/larpcity/larp.git $work
 if ($LASTEXITCODE -or (git -C $work rev-parse HEAD) -cne $meta.upstream_commit) { throw 'Check the upstream revision.' }
@@ -29,13 +29,13 @@ try {
 } finally { Pop-Location }
 ```
 
-The build compiles the community HLSL replacements into `target/shader-replace`. The executable normally appears under `target/release`. The 556 build used a populated offline Cargo cache, six jobs, local path remapping and a Windows SDK 10.0.26100.0 DXC. Compiler paths, tool versions, line endings and build metadata can change the binary fingerprint.
+The build compiles the community HLSL replacements into `target/shader-replace`. The executable normally appears under `target/release`. The desktop package uses numeric version 1.3.1. The GitHub release is marked as a preview. Compiler paths, tool versions, line endings and build metadata can change the binary fingerprint.
 
 ## Desktop and installer
 
 [desktop](desktop/) includes the C# entry point, native session owner, setup wizard, complete PowerShell launcher and UI checks. The two artwork files are distributed in the [1.3.0 update ZIP](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.0/VIVI-o7-win-x64.zip). The build script checks the archive fingerprint and takes only the icon and splash art from it. The runtime and shader binaries are built locally from source.
 
-Use a fresh destination outside the checkout for each invocation. The build needs .NET Framework 4.8 and its x64 C# compiler. Use a disposable development environment for testing. Your local build uses the regular per-user profile path. Keep it separate from any profile you care about.
+Use a fresh destination outside the checkout for each invocation. The build needs .NET Framework 4.8 and its x64 C# compiler. Use a disposable development environment for testing. Your local build uses the per-user preview profile path. Keep it separate from any profile you care about.
 
 ```powershell
 $art = Join-Path $HOME 'Downloads\VIVI-o7-win-x64.zip'

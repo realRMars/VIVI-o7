@@ -221,7 +221,7 @@ internal static class Providers
         cancel.ThrowIfCancellationRequested();
         string home = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrEmpty(home)) throw new IOException("Local application data is unavailable.");
-        string folder = Path.Combine(home, "VIVI o7", "Downloads");
+        string folder = Path.Combine(home, "VIVI o7 Preview", "Downloads");
         MakeDirectory(folder);
         string path = LocalFile(folder, Asset);
         if (File.Exists(path))

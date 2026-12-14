@@ -16,6 +16,7 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::PCSTR;
 
 use super::{Shader, Translated};
+pub(crate) mod hybrid;
 use crate::host::host;
 
 #[cfg(test)]
@@ -640,6 +641,7 @@ fn stage_dwords(t: &larp_shader::emit::HostShader) -> u32 {
 }
 
 pub(crate) struct HostPipeline {
+    pub(crate) hybrid: Option<hybrid::Route>,
     recorded: RecordedOn,
     /// A compute pipeline (else graphics).
     pub(crate) compute: bool,
@@ -973,6 +975,7 @@ impl HostPipeline {
             .and_then(|s| s.mesh_capacity_for(runs[0]))
             .filter(|v| !quad || v.variants.is_none());
         let variants = capacity_shaders.and_then(|p| p.variants.as_ref());
+        let native_params=params.len();
         let counter_param = variants.map(|_| {
             let param = params.len() as u32;
             params.push(D3D12_ROOT_PARAMETER1 {
@@ -1061,7 +1064,8 @@ impl HostPipeline {
                 mesh: false,
                 family_label: "",
                 pso,
-                mesh_capacity: None,
+                hybrid: None,
+            mesh_capacity: None,
                 counted_mesh: false,
                 trace_depth_work: false,
                 depth_variant: Default::default(),
@@ -1163,6 +1167,10 @@ impl HostPipeline {
                     family_label(g.targets.NumRenderTargets, quad, counted_mesh)
                 } else { "" },
                 pso,
+                hybrid: (|| {
+                    if quad || depth_bounds {return None}
+                    hybrid::build(mesh?,find("pixel")?,selected(0)?,selected(1)?,g,&params[..native_params],&samplers)
+                })(),
                 mesh_capacity,
                 counted_mesh,
                 trace_depth_work: false,
@@ -1296,6 +1304,7 @@ impl HostPipeline {
             mesh: false,
             family_label: "",
             pso,
+            hybrid: None,
             mesh_capacity: None,
             counted_mesh: false,
             trace_depth_work: crate::cardzones::times()

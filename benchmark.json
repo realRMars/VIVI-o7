@@ -1,11 +1,8 @@
 {
-  "baseline": 556,
-  "version": "1.3.0",
   "gpu": "GeForce RTX 3070 Laptop GPU",
   "driver": "621.47",
   "cpu": "Ryzen 9 5900HX",
   "memory_gib": 32,
-  "windows_build": 26300,
   "profile": "Series S",
   "output": "1920x1080",
   "internal": "960x544",
@@ -16,89 +13,38 @@
   "density": 0.75,
   "stream_pool_mib": 3977,
   "shader_heap_mib": 1024,
-  "fps_limit": 60,
-  "manual": {
-    "busy": {
-      "windows": 99,
-      "frames": 10147,
-      "seconds": 508.313,
-      "real_fps": 19.962,
-      "worst_ms": 153.3,
-      "windows_100ms_or_more": 21,
-      "peak_device_mib": 7474.0,
-      "peak_private_mib": 20435.7
+  "version": "1.3.1-preview.1",
+  "baseline": 559,
+  "gameplay_measured_560": false,
+  "method": "FINDINGS.md",
+  "matched_routes": false,
+  "intermittent_cpu_throttling_observed": true,
+  "runs": {
+    "558": {
+      "seconds": 648.6,
+      "real_fps": 17.33,
+      "dense_fps": 16.12,
+      "median_prep_ms": 13.4,
+      "median_window_p95_ms": 77.85,
+      "windows": 124,
+      "dense_windows": 40,
+      "windows_ge100ms": 80,
+      "windows_ge200ms": 58,
+      "max_ms": 592,
+      "peak_vram_mib": 6752
     },
-    "dense": {
-      "windows": 25,
-      "frames": 2215,
-      "seconds": 129.305,
-      "real_fps": 17.13,
-      "worst_ms": 144.1,
-      "windows_100ms_or_more": 7,
-      "peak_device_mib": 7425.0,
-      "peak_private_mib": 20435.7
+    "559": {
+      "seconds": 404.4,
+      "real_fps": 21.97,
+      "dense_fps": 20.02,
+      "median_prep_ms": 10,
+      "median_window_p95_ms": 56.3,
+      "windows": 79,
+      "dense_windows": 19,
+      "windows_ge100ms": 22,
+      "windows_ge200ms": 10,
+      "max_ms": 804,
+      "peak_vram_mib": 6623
     }
-  },
-  "scripted_trials": [
-    {
-      "configuration": "Control",
-      "repeats": 2,
-      "real_fps": 20.13,
-      "busy_fps": 19.6,
-      "dense_fps": 17.6,
-      "preparation_ms": 6.64,
-      "median_p95_ms": 62.55,
-      "worst_ms": 146.9,
-      "peak_device_mib": 6744.0,
-      "peak_private_mib": 18590.0
-    },
-    {
-      "configuration": "Direct constants + FP16 + RT reuse",
-      "repeats": 2,
-      "real_fps": 19.24,
-      "busy_fps": 19.24,
-      "dense_fps": 17.46,
-      "preparation_ms": 8.89,
-      "median_p95_ms": 62.25,
-      "worst_ms": 90.0,
-      "peak_device_mib": 6597.0,
-      "peak_private_mib": 18908.0
-    },
-    {
-      "configuration": "RT reuse",
-      "repeats": 2,
-      "real_fps": 19.14,
-      "busy_fps": 19.14,
-      "dense_fps": 16.5,
-      "preparation_ms": 6.36,
-      "median_p95_ms": 62.85,
-      "worst_ms": 77.2,
-      "peak_device_mib": 6740.0,
-      "peak_private_mib": 18776.0
-    },
-    {
-      "configuration": "FP16",
-      "repeats": 2,
-      "real_fps": 20.05,
-      "busy_fps": 20.05,
-      "dense_fps": 17.83,
-      "preparation_ms": 6.58,
-      "median_p95_ms": 60.8,
-      "worst_ms": 79.6,
-      "peak_device_mib": 6764.0,
-      "peak_private_mib": 18522.0
-    },
-    {
-      "configuration": "FP16 + RT reuse",
-      "repeats": 2,
-      "real_fps": 20.79,
-      "busy_fps": 20.28,
-      "dense_fps": 18.17,
-      "preparation_ms": 6.46,
-      "median_p95_ms": 59.55,
-      "worst_ms": 167.3,
-      "peak_device_mib": 6680.0,
-      "peak_private_mib": 18912.0
-    }
-  ]
+  }
 }

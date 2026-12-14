@@ -1,55 +1,33 @@
-# What turning the camera cost us
+# Why I kept 559 for the 560 preview
 
-**VIVI o7 1.3.0 · baseline 556 · December 13, 2026**
+We got fewer long pauses on the second drive. We also got the single longest pause of either drive. Both show up in the table because an average would hide the part that made me look down at the keyboard.
 
-On the same stationary test, looking in one direction gave us 24.78 real FPS. Looking in another gave us 18.97. No movement input. Apparently sightseeing has a cover charge.
+| Real gameplay, frame generation off | 558 | 559 |
+|---|---:|---:|
+| Time included | 648.6 s | 404.4 s |
+| Real FPS | 17.33 | 21.97 |
+| Dense scene FPS | 16.12 | 20.02 |
+| Median CPU preparation per frame across windows | 13.40 ms | 10.00 ms |
+| Median of window p95 frame times | 77.85 ms | 56.30 ms |
+| Windows with a frame ≥100 ms | 80/124 (64.5%) | 22/79 (27.8%) |
+| Windows with a frame ≥200 ms | 58/124 | 10/79 |
+| Worst frame | 592 ms | 804 ms |
+| Peak reported VRAM | 6,752 MiB | 6,623 MiB |
 
-## What we ran
+For each drive we found the first sampling window averaging at least 2,000 draws per frame, skipped three windows starting there, then kept windows averaging at least 2,000 draws. Dense windows averaged at least 6,500 draws (40 windows in 558 and 19 in 559). FPS is the sum of frames divided by elapsed time in the included windows. The launcher's busy gameplay card uses a separate filter. Each window counts once per hitch threshold even if several frames crossed it.
 
-- Ryzen 9 5900HX, 32 GB RAM, GeForce RTX 3070 Laptop GPU, 8 GB VRAM. Windows 11 build 26300. NVIDIA 621.47 (32.0.16.2147).
-- Series S, borderless 1920 × 1080, DLSS Performance preset K at 960 × 544 internal, hardware RT with fast trace, ultra directional shadows, 60 FPS ceiling, crowd and traffic at 75%, dialogue gain +8 dB. No frame generation. Warm cache.
-- 3,977 MiB streaming pool and an existing 1,024 MiB NVIDIA shader heap profile. Setup leaves driver profiles alone. The launcher starts with the measured streaming pool on a detected RTX 3070 Laptop GPU and Auto elsewhere. You can change it in Graphics.
-- Same runtime binary for the control and treatments. The benchmark used a separate test harness, private copies of one save and extra GPU timing. The public launcher uses ordinary per-player startup and local session logs. It skips the lab hardware sampler, scripted input and timed exits.
+The drives had different routes or scene mixes and lengths. The test laptop also experienced intermittent CPU throttling. We didn't have simultaneous thermal flags for these two drives. One pair of sessions can't isolate a cause or tell you how fast 560 will run elsewhere.
 
-## Ten scripted trials
+## What changed
 
-Each configuration got two 80-second trials. Each trial yielded 15 full windows of about five seconds. Real FPS counts rendered frames over elapsed time. Busy windows averaged at least 3,000 draws per frame. Dense windows averaged at least 6,500. The worst frame is the slowest single reported frame in the sample.
+- **557 and 558.** We kept the copy scheduling, reduced repeated resource and descriptor work and limited compute translation to two expensive draw shapes. The launcher requests this path during Play and Prepare Shaders. Eligible draws keep their order and pixel stage. Other draws use native meshes. This still requires mesh support. The selective path also depends on a supported NVIDIA configuration and an available DXIL validator.
+- **559.** We indexed buffer ranges in 2 MiB regions so an edit can skip unrelated views. Exact overlap checks still decide which views need work. We also shortened the time spent holding a write lock and removed unused worker statistics. In a synthetic test with 80,000 views and 80 edits, lookup time fell from 935.1 to 224 microseconds. A high-churn case went the other way, from 47.7 to 64.6 microseconds. Those are CPU test timings. Both drives above already had the earlier compute work.
+- **560.** We kept the 559 renderer and added read-only thermal lights to the detailed F9 counter. The reader works off the render thread and samples about twice a second. Short events can fall between samples. Gray covers missing and stale readings. This display can't diagnose a past hitch or change hardware limits.
 
-| Enabled features | Real FPS | Busy FPS | Dense FPS | Preparation | Median window p95 | Worst frame |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Control | 20.13 | 19.60 | 17.60 | 6.64 ms | 62.55 ms | 146.9 ms |
-| Direct constants, FP16 and RT index reuse | 19.24 | 19.24 | 17.46 | 8.89 ms | 62.25 ms | 90.0 ms |
-| RT index reuse | 19.14 | 19.14 | 16.50 | 6.36 ms | 62.85 ms | 77.2 ms |
-| Native FP16 | 20.05 | 20.05 | 17.83 | 6.58 ms | 60.80 ms | 79.6 ms |
-| Native FP16 and RT index reuse | **20.79** | **20.28** | **18.17** | **6.46 ms** | **59.55 ms** | **167.3 ms** |
+## Test setup and limits
 
-The selected pair gained 0.66 real FPS overall and 0.57 in dense windows. It also hit a worse single hitch. Its two trial averages were 20.54 and 21.04 against 20.82 and 19.44 for the control. That spread makes the size of the improvement uncertain. The GPU averaged 1,465 versus 1,467 MHz across those pairs, with considerable variation inside individual runs.
+Windows 11, Ryzen 9 5900HX, 32 GiB RAM, GeForce RTX 3070 Laptop GPU with 8 GiB, driver 621.47. Series S, 1920×1080 borderless, DLSS Performance preset K (960×544 internal), hardware ray tracing on, frame generation off, crowd and traffic at 75%, 1,024 MiB shader heap, 3,977 MiB streaming pool and a warm cache.
 
-**What shipped** — the runtime can use native half precision on supported devices and reuse validated indices during ray-tracing updates. Direct constants stay off. Enabling all three raised measured preparation time and lost frames on this route. Reuse alone also lost frames. This is why we keep a control even when a patch sounds brilliant at two in the morning.
+For 560 we checked the CPU and GPU readers against live sensors outside gameplay and exercised the warning and missing-data states with test inputs. We tested launcher handoff, shader preparation, repeat launch and the installer with a synthetic application. We also checked the update signature, tamper rejection and exclusion from stable updates. We haven't measured a full 560 gameplay session or a separate user's installation.
 
-## The manual session
-
-The owner closed 556 normally with exit code zero. We excluded startup, the first three windows from the first 2,000-draw sample and windows below the busy threshold. The remaining 99 windows contained 10,147 frames over 508.313 seconds, or **19.96 real FPS**. The 25 dense windows contained 2,215 frames over 129.305 seconds, or **17.13 FPS**.
-
-- 21 of 99 busy windows contained at least one frame of 100 ms or longer. The worst frame was 153.3 ms. This counts affected windows. Multiple hitches can occur within one window.
-- First 30 busy windows averaged 21.78 FPS. The other 69 averaged 19.18. Scene mix changed, so this alone cannot establish a time-dependent slowdown.
-- Peak sampled device memory was 7,474 MiB. The process peaked at 20,436 MiB of sampled private memory. Device use includes other applications. Private memory measures committed space. Neither peak demonstrates a leak.
-
-## Two additional camera tests
-
-We held still, turned right twice, then turned back in both trials. The same direction cost frames both times.
-
-| View | Real FPS | Draws per frame | Graphics | Grouped draws | Texture upload | RT build |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| After the second turn | 18.97 | 7,889 | 46.56 ms | 22.52 ms | 0.94 ms | 0.60 ms |
-| After returning | 24.78 | 4,010 | 34.23 ms | 11.99 ms | 0.96 ms | 0.60 ms |
-
-The denser view added 12.33 ms of graphics time. Grouped draws accounted for 10.53 ms of the difference. These timings overlap. Upload and RT build timings barely moved. GPU clocks also differed. The timed draw sample covered about 6.4% of grouped draw time. Mesh draws accounted for 86% of that sample including pixel shading. This cannot isolate foliage, shadows or any single type of geometry.
-
-A 30 FPS frame has 33.33 ms for everything. The dense view spent 46.56 ms on graphics alone. The next experiment is to label more of those draws and compare the expensive passes while preserving the picture. Selective mesh fallback remains untested.
-
-## Checks and history
-
-The runtime workspace reported 1,767 tests passed and 82 ignored. Separate hardware checks covered 80 FP16 values and 146 counted pipelines. Desktop tests covered 341 layout checks across nine pages and six window sizes, 19 setup checks, two sequential synthetic sessions on one profile, and isolated shader preparation. A stand-in executable tested setup and restart behavior. Gameplay measurements came from the runtime on the test laptop. A fresh Windows install and other GPUs still need independent testing.
-
-[Machine-readable measurements](benchmark.json) · [Earlier 533 findings](findings/533-FINDINGS.md) · [534 follow-up](findings/534.md) · [Attribution](CREDITS.md)
+[Data](benchmark.json) · [Setup and sensor instructions](INSTALL.md) · [Previous 556 tests](https://github.com/realRMars/VIVI-o7/blob/v1.3.0/FINDINGS.md) · [Credits](CREDITS.md)

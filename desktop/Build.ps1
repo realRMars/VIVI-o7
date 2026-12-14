@@ -109,7 +109,7 @@ Write-Utf8 "$stage\Entry.cs" $entry
 $common=@('/nologo','/codepage:65001','/platform:x64','/target:winexe','/optimize+','/warnaserror+',"/win32icon:$ui\VIVI.ico")
 Invoke-Checked $csc ($common+@('/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Web.Extensions.dll','/r:System.Xml.dll',"/out:$pkg\VIVI o7.exe","$stage\Entry.cs","$stage\Player.cs"))
 $dist="$stage\Output"
-& "$stage\Sign-Local.ps1" -Version $meta.version -Folder $pkg -Output $dist
+& "$stage\Sign-Local.ps1" -Version '1.3.1' -Folder $pkg -Output $dist
 $refs=foreach($dll in 'System','System.Xml','System.Core','System.Drawing','System.IO.Compression','System.IO.Compression.FileSystem','System.Management','System.Web.Extensions','System.Net.Http','System.Windows.Forms','System.Xaml','Microsoft.CSharp','WPF\WindowsBase','WPF\PresentationCore','WPF\PresentationFramework'){"/r:$fw\$dll.dll"}
 $resources=@("/resource:$PSScriptRoot\Setup.xaml,Layout","/resource:$dist\VIVI-o7-update.json,Manifest","/resource:$dist\VIVI-o7-update.sig,Signature","/resource:$dist\VIVI-o7-win-x64.zip,Bundle","/resource:$stage\public.mod,Modulus","/resource:$manifest,Inventory")
 Invoke-Checked $csc ($common+$refs+$resources+@("/out:$dist\VIVI-o7-Setup.exe","$PSScriptRoot\Setup.cs","$PSScriptRoot\Package.cs","$PSScriptRoot\Providers.cs","$PSScriptRoot\Checks.cs"))

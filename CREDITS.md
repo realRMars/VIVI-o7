@@ -4,9 +4,13 @@ Built on [LarpCity](https://github.com/larpcity/larp) v1.3.1 and its VIctory and
 
 The o7 work includes bounded early texture placement, ordered transition batching, indexed descriptor history and paired stall measurements. The project owner drove the laptop tests. OpenAI Codex (GPT-6) assisted with implementation, review, offline testing and analysis.
 
+## 560 preview
+
+The selective compute translator adapts code from [cgz12345's NoMesh patch](https://github.com/cgz12345/larp-nomesh-patch/tree/daec7e03cd4b195de42c8365c831c629dd5b1583). See its [third-party notices](https://github.com/cgz12345/larp-nomesh-patch/blob/daec7e03cd4b195de42c8365c831c629dd5b1583/THIRD-PARTY-NOTICES.md). VIVI selects two draw shapes, retains native meshes elsewhere and adds the indexed buffer lookups, shorter writer locks, preview profile and thermal display. The project owner chose 559 after driving the laptop tests. OpenAI Codex (GPT-6) assisted with code, testing, measurements and packaging.
+
 ## 556 and the desktop package
 
-We used [RiceDee’s work on direct constants](https://github.com/RiceDee/larp/commits/pr-3458-direct-constants), [LarpCity PR 3600](https://github.com/larpcity/larp/pull/3600) and [LarpCity PR 6364](https://github.com/larpcity/larp/pull/6364) as references for the three 556 experiments. Direct constants ship disabled. The GPU code checks native half precision support and validates retained index data before reuse. See [the tests](FINDINGS.md) for tradeoffs.
+We used [RiceDee’s work on direct constants](https://github.com/RiceDee/larp/commits/pr-3458-direct-constants), [LarpCity PR 3600](https://github.com/larpcity/larp/pull/3600) and [LarpCity PR 6364](https://github.com/larpcity/larp/pull/6364) as references for the three 556 experiments. Direct constants ship disabled. The GPU code checks native half precision support and validates retained index data before reuse. See [the tests](https://github.com/realRMars/VIVI-o7/blob/v1.3.0/FINDINGS.md) for tradeoffs.
 
 VIVI adds the desktop installer, per-player profiles, local session reports, HUD placement, support-file verification and the native tray handoff. The VIVI art is supplied with the release. The operator chose the visual identity, tested the controls and accepted baseline 556. Implementation, analysis and packaging were assisted by OpenAI Codex (GPT-6).
 

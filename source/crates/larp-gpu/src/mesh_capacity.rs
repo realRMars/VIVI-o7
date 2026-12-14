@@ -245,7 +245,7 @@ pub(crate) fn record(
     true
 }
 
-fn scratch_barrier(
+pub(crate) fn scratch_barrier(
     list: &ID3D12GraphicsCommandList7,
     scratch: &ID3D12Resource,
     before: D3D12_BARRIER_SYNC,

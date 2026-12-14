@@ -1,14 +1,18 @@
 {
   "name": "VIVI o7",
-  "version": "1.3.0",
-  "baseline": 556,
+  "version": "1.3.1-preview.1",
+  "baseline": 559,
   "upstream": "https://github.com/larpcity/larp",
   "upstream_commit": "01a5913403c77f5f86823079791e963f92998daf",
-  "changes_as_of": "2026-12-13",
+  "changes_as_of": "2026-12-14",
   "license": "GPL-3.0-or-later",
-  "runtime_sha256": "169d3ced379c4d6ca83d5c1df920e13319a14bb480c49823e304ca9c9b399f41",
-  "normalization": "Runtime source uses LF. One nonfunctional documentation comment was reworded and two guides use a generic profile ID. Excludes upstream CI and README edits.",
+  "runtime_sha256": "f09cf12c8eaab53f50676b213a389df9531e506545f35340acf10f517d7d1d63",
+  "normalization": "LF for the overlay, two reworded comments and generic profile IDs in two guides. Excludes upstream CI and README edits. Cargo.lock is included for the added local translator crate.",
   "files": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "e0fdd39790902d885c169495f0be41e26b22951f51e45e113f0eaf4c44fd853e"
+    },
     {
       "path": "LICENSE",
       "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
@@ -16,6 +20,10 @@
     {
       "path": "apps/larp/src/header.rs",
       "sha256": "d96eec59e8cbef49a057e7d9812b5996dcf1918769052fbb685be646bd9ded0d"
+    },
+    {
+      "path": "apps/larp/src/hooks.rs",
+      "sha256": "1489bb7bc18a0b93e7ea275f98fd3bcc027ea06ccd7635add07324063dfee863"
     },
     {
       "path": "apps/larp/src/main.rs",
@@ -39,7 +47,7 @@
     },
     {
       "path": "crates/larp-gpu/Cargo.toml",
-      "sha256": "75be8677b43817917029384c0fd3ccae24217bd29f9acd4bc894a57e3c124f06"
+      "sha256": "c82432f7532125dba78f86297516b1a425f50436ce4e7030703831ad512dbd76"
     },
     {
       "path": "crates/larp-gpu/build.rs",
@@ -75,11 +83,11 @@
     },
     {
       "path": "crates/larp-gpu/src/cardzones.rs",
-      "sha256": "450b5f3a17e9e39b2299f505b02a35ce88c891fb595ea5fa6478feeabe4558ec"
+      "sha256": "42c13bac979b7978582ffc5988d3ae05c4d752ed193306fdf2e8dc0753d8e3c6"
     },
     {
       "path": "crates/larp-gpu/src/cardzones/depth.rs",
-      "sha256": "dfce83dd74efbc021b2bdd9c473862d04b0d036cc2ce28ed5a8aa4280090738c"
+      "sha256": "00f7c129f1c4e004a402dc9c94f2ffa53054f692c1d4e9724f3e62fe82013c08"
     },
     {
       "path": "crates/larp-gpu/src/copyback/readbacks/tests.rs",
@@ -87,7 +95,7 @@
     },
     {
       "path": "crates/larp-gpu/src/descriptor.rs",
-      "sha256": "80c358fd25132210981a95a7e1373adb9a6c30338dd183b3868f255d7f0cacef"
+      "sha256": "9da26ad489cdc2d8c5c2c0f10726f2b1638fcfefe43d6899a912d9dee58dc0f5"
     },
     {
       "path": "crates/larp-gpu/src/descriptor/history.rs",
@@ -95,7 +103,7 @@
     },
     {
       "path": "crates/larp-gpu/src/descriptor/host.rs",
-      "sha256": "ce0af544ed1d95aa1c210e6581a4c4ca145150c69127e3188716c280015ff5fc"
+      "sha256": "b127c5cf1f24de9bf94294e4c965bf83514ae5e9c83b45e9d62b8d5a1045204a"
     },
     {
       "path": "crates/larp-gpu/src/descriptor/mirror_timing.rs",
@@ -115,11 +123,15 @@
     },
     {
       "path": "crates/larp-gpu/src/draw.rs",
-      "sha256": "56d09808b5f3f03bbf185b901600768d29ebe0b2b42774e0d5b3f2f9000367d6"
+      "sha256": "6f1b8a5e3b57c5503edb7297f3f3012bd6aeb91eaff11e0ff861527a8b6b7aa3"
     },
     {
       "path": "crates/larp-gpu/src/draw/fed_view_tests.rs",
       "sha256": "d96ba8eb423bc383bf14ac7797b135e4e7e9cf923c0e0ac45586dadcb0f775ea"
+    },
+    {
+      "path": "crates/larp-gpu/src/draw/hybrid.rs",
+      "sha256": "91904da62922fbebf183467433b06e2a39609f2084d7786e0ddf5e79058b7a7d"
     },
     {
       "path": "crates/larp-gpu/src/fence.rs",
@@ -131,15 +143,15 @@
     },
     {
       "path": "crates/larp-gpu/src/framewaits.rs",
-      "sha256": "0bc673b0c090b20e7b80cb7ddd3046bd592054054fc5def48361826c9966273a"
+      "sha256": "dcd6b01de89590c2507e3a18afc8acfee002e5099bff1d576fa1ec4f7f85486f"
     },
     {
       "path": "crates/larp-gpu/src/framewaits/wake.rs",
-      "sha256": "680bb52d968551eced5c01dffd77fd55eeaa2f7ec83824c95876f3ba9e327343"
+      "sha256": "db2eb4a4d8ecca4dbea5fdc0e89ad865ede479c8cb9239d18b8fb79b7119a48d"
     },
     {
       "path": "crates/larp-gpu/src/heapfeed.rs",
-      "sha256": "2ced86d9b821c13356d637626950c5b42a72498c8d56e98622cd9aad122815e6"
+      "sha256": "c200e7fde4023c916483c56a0c4b95958e1982b216df5cc203dba0d30f19ef8b"
     },
     {
       "path": "crates/larp-gpu/src/heaps.rs",
@@ -147,11 +159,11 @@
     },
     {
       "path": "crates/larp-gpu/src/host.rs",
-      "sha256": "cb6651fceded7c6061fe9f94e09848e509aa89fdb6772054b7af33fcdb69a2d2"
+      "sha256": "8c667f4dd6ac02caa9641049e2c042df211d7e6c12858966f4320490b0ead44b"
     },
     {
       "path": "crates/larp-gpu/src/host/copy_stream.rs",
-      "sha256": "3e7402d41c91d4585d7e20e9bb59a0bc6eea17934becf03364894c234ab61f19"
+      "sha256": "8259aa5d719d8fcd4f6bb8c16b80688813b59cd6cd9f21524ef15cde49c1e121"
     },
     {
       "path": "crates/larp-gpu/src/host/flight_limit.rs",
@@ -182,12 +194,16 @@
       "sha256": "7f45575a5d2e33eaed265d7f60694e3344f55c4319fbafd461f0782536fcd981"
     },
     {
+      "path": "crates/larp-gpu/src/indirect.rs",
+      "sha256": "9708d8799f827f2f8d1e7fcea527b23ff918053985941a5bcb913445d2a20dcf"
+    },
+    {
       "path": "crates/larp-gpu/src/lib.rs",
       "sha256": "ee3d702afac9029514b13ff33054a143320705d445fd9093ed4851c37e48b8b2"
     },
     {
       "path": "crates/larp-gpu/src/list.rs",
-      "sha256": "d705e10743a799321cfba9f0d9785335717cb12e6726c9986a2dcebfa714e770"
+      "sha256": "95c8406050a9356d40fba024de5a64a6216d99d2737bf1c6a961e1496dda1a4e"
     },
     {
       "path": "crates/larp-gpu/src/made.rs",
@@ -195,7 +211,7 @@
     },
     {
       "path": "crates/larp-gpu/src/mesh_capacity.rs",
-      "sha256": "7d0c7bc05bd4d5f75916df59a5e8ac4a0f6a011d521f5619a0fb06f3eafec4e7"
+      "sha256": "2619420bff83e092f6572b21e02739a04a3c1afe21032fc5eba08c1876f3f15d"
     },
     {
       "path": "crates/larp-gpu/src/mips.rs",
@@ -203,7 +219,11 @@
     },
     {
       "path": "crates/larp-gpu/src/overlay.rs",
-      "sha256": "0fc87bc356b42ed274778d0beb132604ffa260abe450042348b7d9dd27dfe99f"
+      "sha256": "3b69025893a2c409d57bfbc61aea1695ddf1329d9048c0093ce41e09b29550f3"
+    },
+    {
+      "path": "crates/larp-gpu/src/overlay/font.rs",
+      "sha256": "168f16ff791325a1adeffc137af6e451efa8871c328435896a2ad9e27da8c0c1"
     },
     {
       "path": "crates/larp-gpu/src/overlay/painted.rs",
@@ -227,7 +247,19 @@
     },
     {
       "path": "crates/larp-gpu/src/overlay/perf.rs",
-      "sha256": "34d7cf77cd7534a13b1f0d5fa0fe8b9d365983a55ea86b14972048f7606e778b"
+      "sha256": "9e8edb58257d029a8887e99d62608db35c304016679f866ae1f192a4b09903c9"
+    },
+    {
+      "path": "crates/larp-gpu/src/overlay/perf/thermal.rs",
+      "sha256": "724356f75cdc187b0f1e33abd7939317ab21040ca109f6bfa7e810ee5731016f"
+    },
+    {
+      "path": "crates/larp-gpu/src/overlay/perf/thermal/cpu.rs",
+      "sha256": "4738538fe7e28e01676b40266c54cb22618711bb814ab831d6800053f72d3591"
+    },
+    {
+      "path": "crates/larp-gpu/src/overlay/perf/thermal/gpu.rs",
+      "sha256": "0c828da8850aa064c70ea4fbb470756817dc6fa12910defad294574ba2c374f0"
     },
     {
       "path": "crates/larp-gpu/src/ownedslab.rs",
@@ -255,7 +287,11 @@
     },
     {
       "path": "crates/larp-gpu/src/pipeline/host.rs",
-      "sha256": "8615a5b43a030fd809039778d9273aa86dc17751147928cb771f228ccacfdc86"
+      "sha256": "c0718398adb830d9e71c09784021885085e0c1f32955b875013c8a1730f47c7a"
+    },
+    {
+      "path": "crates/larp-gpu/src/pipeline/host/hybrid.rs",
+      "sha256": "a23c3d25203b6a4022e60170e3e3df3c90c5ee9704fc23a6963cf97ec3db3442"
     },
     {
       "path": "crates/larp-gpu/src/pipeline/host/mesh_capacity_fixture.hlsl",
@@ -263,7 +299,7 @@
     },
     {
       "path": "crates/larp-gpu/src/pipeline/host/mesh_capacity_tests.rs",
-      "sha256": "f7e2a478c1bd4a7ec61451a0ac078ce31bf9b1319de9b185997882930d295cb5"
+      "sha256": "8200a97eb9ada5b897658c04612ca9a7bf91f95143c7ee227b0f17c5fedca5ad"
     },
     {
       "path": "crates/larp-gpu/src/pipeline/make.rs",
@@ -303,11 +339,11 @@
     },
     {
       "path": "crates/larp-gpu/src/shadow.rs",
-      "sha256": "21400dbb2ccf667abf92e5474154b209a1c3884ef09addb871f64867e1e90349"
+      "sha256": "94495ad2045769a6b5d7dc60f671f2bb08346b63cf3c284ecf53070b4a771219"
     },
     {
       "path": "crates/larp-gpu/src/staging.rs",
-      "sha256": "c13487b3fe70ebd765d1f5e744d1a879a32d6279120699aa33ca55f3721b5ee2"
+      "sha256": "34c1ee6a10913e91e2d6a1555191a899b7cb9bf65dab4e3b2a897e4cd4dc0c1b"
     },
     {
       "path": "crates/larp-gpu/src/submitzones.rs",
@@ -356,6 +392,10 @@
     {
       "path": "crates/larp-hle/src/modules/waits.rs",
       "sha256": "d0cc7cc0be1f589df4678bc6e41d039cfcff818d5b1eed7915e15ebc6b42f8f1"
+    },
+    {
+      "path": "crates/larp-hle/src/modules/xasync.rs",
+      "sha256": "dbddf62d6fef9456b86f5ade4959e8f0cbc1239b90b5e952f88d95eb2bd23967"
     },
     {
       "path": "crates/larp-hle/src/settings.rs",
@@ -430,6 +470,242 @@
       "sha256": "76c41b2f14b3404db4a71dba283c67e72b76dc9af0957a0ec1d3debc299f25d1"
     },
     {
+      "path": "crates/nomesh-screen/Cargo.toml",
+      "sha256": "5f546fb3bbadfea6b41359d849ed3120c540ec9e7014167b0c53d721fde5401a"
+    },
+    {
+      "path": "crates/nomesh-screen/src/bvh.rs",
+      "sha256": "c462336c9d217fb9b7dbdce838a77af6d0a4cbbc8ab936915a970b5c9e6ba566"
+    },
+    {
+      "path": "crates/nomesh-screen/src/dxbc.rs",
+      "sha256": "ca7b0258c048fa96b966d2aee20ae77e1259b685ac5b94eba2666984235eb357"
+    },
+    {
+      "path": "crates/nomesh-screen/src/dxil.rs",
+      "sha256": "f7dca714435bc40f71190644a7ff9a2458a7a497e8626acb28fde17e6bf8fa99"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/alike.rs",
+      "sha256": "11d47a2b330610725de4cf8d203dc8a9c564a0ee2a4b5f98d16cd0f5da8c3a55"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/bary_gs.rs",
+      "sha256": "950866b0253cbce67ed2f04bd5c7004899b696730e86c1d44bdece3fa6ca57b6"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/bitcode.rs",
+      "sha256": "2c1ed90f53db37fa46cdf92fe2d3254eda7913c63d8fb5da0c869a68643276e4"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/bitcode/opt.rs",
+      "sha256": "4798ce5b01e26d47cd8acffaee0730a3f5ad73cbaf8673797494b4e36affbae8"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/bitcode/pairs.rs",
+      "sha256": "dd28e0c8579a4048e6058cf3f3019f24a29797223f6610e0ff63e2b119c922dc"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/buffer_tests.rs",
+      "sha256": "95049de0c38153764118084c93a7e441174b08187632948850c432fc0afcf4aa"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash.rs",
+      "sha256": "4181e642262f92d0b311fd0f29ea3224d00aeccda6c3005b8230809d7498ae5a"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/alike.rs",
+      "sha256": "57faf14430db0fef8ddb8e1e8d8fbbf1bad12c4705c50a0be5831e97142ba526"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/batched_lane_reads.rs",
+      "sha256": "8637f3f9bfaac4cb29747c1ef38588033c1bbe92f1a965a85219e587c6b992d4"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/chosen_samplers.rs",
+      "sha256": "66a1ea077d894733ffe8c95dbb1313abcf1daea86553d2caa59745ba2ea86799"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/code.rs",
+      "sha256": "bfa5d7f0456560a6495ad5ffaedd78b60727a23ea3a42316af651709ec2d3cd3"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/counted_views.rs",
+      "sha256": "b8583e5c3a693aacf48aa7dc129311ca1b23f319a7c25616e4f6727274fc3276"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/defrag_scan.rs",
+      "sha256": "28185078caf428277637975be68ede0ca2cd0e1d001a543ffb7f32e3e3239b21"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/exchanged_adds.rs",
+      "sha256": "366c141e3643eda7e2a849dc43b3195172f71a8e4271fb204e503e430defddc9"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/fog_tile_bounds.rs",
+      "sha256": "88b5675acd560be0248005702ce6f2bd8b06c3f8db3a5d1d5eca996ffcbe605d"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/half_wave_lds.rs",
+      "sha256": "c5603fd8ec61210f8a81defa7ef2ec6d26b434c07b0f1dadf9c7e4feac2d2ae3"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/idle_lds_reads.rs",
+      "sha256": "3ef8472d4e912d74613854b5ec597794f7cf65ec650cc438d1422f86343ef811"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/ordered_views.rs",
+      "sha256": "a1d58bd972782eb09d9b9a4bbfad731ccc675b8f2f38c1d6d69e9ba46e228621"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/own_barriers.rs",
+      "sha256": "7dc85db908665fc382fe6af4214cd8f079cfe5a867b0bd3fe82651225301d3d5"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/rules.rs",
+      "sha256": "89f13ff2436cc2f7ad4517a3979a83ccb0049c8bb091e7ab94d6bf1e8cbd30cc"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/stripped_gone.rs",
+      "sha256": "301f0122584410317960a57a91e7ebab6511df4e5d0c3e72847f5dab427a6a00"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/by_hash/whole.rs",
+      "sha256": "8d1b370238d66ee803dc1cb376d7c6e49266e06c4db3c2669b2fe4a412001317"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/container.rs",
+      "sha256": "606d19c656445ed9dc4d8894ab70483f9d65b9aea81b4f171b5ee5313fcb1377"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/counted.rs",
+      "sha256": "a30c91ec0d77d9a502b535764f1193aa02c7c7a4814223eb6ab4b07414b3b52c"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/halves.rs",
+      "sha256": "f7d7f60cb396160e08909defbe45159601692a639879740672dbcfde365587f1"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/host.rs",
+      "sha256": "38f606b07f5856f006b8046f709a4544b1427fb0d7cd2d3345d233700478b6f0"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/intersect.rs",
+      "sha256": "d8d276b89321c7cb56f266572ce19c2a5a5ebef7cc0d2fdfeeb39b3aadbce24b"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/lower.rs",
+      "sha256": "9d1c0126e18ed33164c93914494409166946c19519ff24d0721b00437d2518d9"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/lower/perm.rs",
+      "sha256": "664d3c531e4b3d6e4273a9accfb2b270673fc92cf1fa8d613f4a308eeb4a5475"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/made.rs",
+      "sha256": "d0b54aa8c531c17e5e780ac82f5b15ad44bf46a6f4c94d2ca92b8c4a1f0e69c8"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/mesh_emu.rs",
+      "sha256": "aec797777736d89d413ad67c5a361d801b9e0e617f0ee5d0baf163fa4a1c28c9"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/mod.rs",
+      "sha256": "86c7a9727983b6356a2e6c05b3a6ccb2b049b966f1d74339e3194002056ab5bf"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/own_bits.rs",
+      "sha256": "88f90917cc1b15ea0193bfa3efe54917f272b74431038c21bc51dfa9b342d6e7"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/rayquery.rs",
+      "sha256": "585c8b5d86140231f173b4a3925e88fee5a9bf7dd1668fcf32fc3f7e264b6499"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/rect.rs",
+      "sha256": "888a2f64470d587ea6cc06fe1e15022d53f81080b08b39bc807a505f9a6b7dbf"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/sampler.rs",
+      "sha256": "0870838b416ec5423a311f4c676fe24e7cb190b19937b0927e8e6008b0a4622d"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/shader.rs",
+      "sha256": "f5940c9793785118a3ffd84c970bf6056f29fb2a49e6819083b327cead5e0285"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/sites.rs",
+      "sha256": "dae995e709381f25cc6eb1383fced2314bcf47edfb2f2918a631fca1e5f2d701"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/sites/plan.rs",
+      "sha256": "4a5e9963f9651823628701adb52320a7627256dbad7dbbfa59027e0a62ef19cf"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/sites/table.rs",
+      "sha256": "3deaa9a9bdd0274a26206b86260e2272ae6980823dd919786d14349db12d06d0"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/threading.rs",
+      "sha256": "d1c182dd8cc8ebe596223c12414c27be6bfb3adc1ec04304e3a47b2429e7b0d9"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/validator.rs",
+      "sha256": "8fe20d6fe970ed5f3e8978590f7240679e9a1980cf32271211e1f087be37b03f"
+    },
+    {
+      "path": "crates/nomesh-screen/src/emit/wave.rs",
+      "sha256": "cd3973f53e61982ec258427be30b457883a0c2b87ff5a43d34909ef3cf7a8e69"
+    },
+    {
+      "path": "crates/nomesh-screen/src/gfx10/fields.rs",
+      "sha256": "51637d003f71bb92ebfec9d677fea1379ada70cd954bbbd92d968d81cf89611e"
+    },
+    {
+      "path": "crates/nomesh-screen/src/gfx10/mod.rs",
+      "sha256": "1f1b36c61c7b97cd792a5bdf9cb2c2eb321720b0f3af229647b149411c534328"
+    },
+    {
+      "path": "crates/nomesh-screen/src/gfx10/opcodes.rs",
+      "sha256": "bafdec92de608b7e9c1d0ebc783a6b92fe0686db70cb6f05621285ea20250531"
+    },
+    {
+      "path": "crates/nomesh-screen/src/gfx10/sp3.rs",
+      "sha256": "f71961b51f8194fd0880c7445ec7e829a5d0a46c3ab779d781d93338e9c9d50a"
+    },
+    {
+      "path": "crates/nomesh-screen/src/io.rs",
+      "sha256": "422c867fe0d317cbc803bf05c17a0c7d4491fffdaec735cf19a02282dfe11ecb"
+    },
+    {
+      "path": "crates/nomesh-screen/src/ir.rs",
+      "sha256": "86033c16ea0ee156753af76751c84166183596045627b3221fd3cd353d84e9ed"
+    },
+    {
+      "path": "crates/nomesh-screen/src/ir/tests.rs",
+      "sha256": "d1583d74cdca55a9d60136e1200623dcb911b66459aee7c1e89a876002a3c8dd"
+    },
+    {
+      "path": "crates/nomesh-screen/src/lib.rs",
+      "sha256": "ee15a4b733823aef8e7e8393b7413e747b9b7a3e623fcd7c1115fa4896f4b4d9"
+    },
+    {
+      "path": "crates/nomesh-screen/src/native.rs",
+      "sha256": "d43e4a2012f1395b822bdc38fc7f897396bf4830ee126b25011d8a94181872bf"
+    },
+    {
+      "path": "crates/nomesh-screen/src/resource.rs",
+      "sha256": "cfa486adfb6c68bc552a26b393acda6c7c8320848d6818faf7768c4a307df5ac"
+    },
+    {
+      "path": "crates/nomesh-screen/src/spill.rs",
+      "sha256": "b9cf720759fc79f140f0c19636d495c216645b3ba3ee19cf7e13bf217d648676"
+    },
+    {
+      "path": "crates/nomesh-screen/src/structure.rs",
+      "sha256": "870b8b89df087a6ba00b8ffc8e107d4683aec0f8945273702927d8fd083184fe"
+    },
+    {
       "path": "docs/environment-variables.md",
       "sha256": "552f9230b9356352eefb29e44e9b801b262177d6de1ddf62a513b0907adc23dd"
     },
@@ -485,5 +761,6 @@
       "path": "shaders/replace/191ecaed66eea3b1.compute.hlsl",
       "sha256": "a8bf379059809a3da68f30b9e560c1f2d36175d7cecc46fcf7ca500c43e90c05"
     }
-  ]
+  ],
+  "runtime_run": 560
 }

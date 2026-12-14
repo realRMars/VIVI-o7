@@ -6413,6 +6413,7 @@ static FILL_LATE: [std::sync::atomic::AtomicU64; 6] = [const { std::sync::atomic
 /// Since the last frame-rate line: tables' constant views in the fed
 /// graphics heap read where they are, in the heap view
 /// (`crate::draw`'s `table_constants`).
+#[cfg(feature = "diagnostics")]
 pub(crate) static CONSTANTS_IN_PLACE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Constant views whose bytes are in a buffer on the card
 /// (`crate::draw` `table_constants`, `root_view`). Tables' views of what
@@ -6425,6 +6426,7 @@ pub(crate) static CONSTANTS_IN_PLACE: std::sync::atomic::AtomicU64 = std::sync::
 /// not copied, so in neither count of copies), and those still copied on
 /// the card: of a piece a program was declared to write, with no scratch
 /// memory.
+#[cfg(feature = "diagnostics")]
 pub(crate) static CARD_CONSTANTS: [std::sync::atomic::AtomicU64; 12] =
     [const { std::sync::atomic::AtomicU64::new(0) }; 12];
 
@@ -7559,6 +7561,7 @@ fn relay_worker() {
     crate::copystat::own_thread();
     // Its merges spread over threads are counted apart from the submitting
     // thread's refreshes and snapshots.
+    #[cfg(feature = "diagnostics")]
     crate::shadow::wide_behind();
     // SAFETY: a plain event of our own.
     let Ok(event) = (unsafe { CreateEventW(None, false, false, None) }) else {
@@ -8486,13 +8489,14 @@ impl Host {
                 }
                 retired_shadows.push(send.copy);
             }
-            if let Some((queued, _buffer)) = heap {
-                for q in queued {
+            if let Some((mut queued, _buffer)) = heap {
+                for q in queued.drain(..) {
                     if q.arena.is_none() {
                         retired_bytes = retired_bytes.saturating_add(q.len as usize);
                         retired_up.push(q.buffer);
                     }
                 }
+                crate::heapfeed::recycle(queued);
             }
             if !pieces.is_empty() || !retired_up.is_empty() || !retired_shadows.is_empty() {
                 retire_release(retired_bytes, (pieces, retired_up, retired_shadows));
@@ -14134,6 +14138,7 @@ const WIDE_FROM: usize = 4;
 /// over threads, their wall time (us), their jobs (a copy each), the jobs'
 /// summed time, the longest job of each flush summed, and the time the
 /// submitting thread spent in jobs itself.
+#[cfg(feature = "diagnostics")]
 static WIDE_REFRESH: [std::sync::atomic::AtomicU64; 6] = [const { std::sync::atomic::AtomicU64::new(0) }; 6];
 
 /// A submission's refreshes not done yet, merged per buffer copy into the
@@ -14318,33 +14323,44 @@ impl Batch {
             let before = PREPARING[0].load(Ordering::Relaxed);
             // Diagnostics ([`WIDE_REFRESH`]): each job's time, the longest,
             // and the submitting thread's own share.
+            #[cfg(feature = "diagnostics")]
             let me = std::thread::current().id();
+            #[cfg(feature = "diagnostics")]
             let times = std::sync::Arc::new([const { std::sync::atomic::AtomicU64::new(0) }; 3]);
+            #[cfg(feature = "diagnostics")]
             let n = self.refreshes.len() as u64;
             let jobs: Vec<Box<dyn FnOnce() + Send>> = self
                 .refreshes
                 .drain(..)
                 .map(|gathered| {
+                    #[cfg(feature = "diagnostics")]
                     let times = times.clone();
                     Box::new(move || {
+                        #[cfg(feature = "diagnostics")]
                         let at = std::time::Instant::now();
                         Self::update(gathered);
-                        let us = at.elapsed().as_micros() as u64;
-                        times[0].fetch_add(us, Ordering::Relaxed);
-                        times[1].fetch_max(us, Ordering::Relaxed);
-                        if std::thread::current().id() == me {
-                            times[2].fetch_add(us, Ordering::Relaxed);
+                        #[cfg(feature = "diagnostics")]
+                        {
+                            let us = at.elapsed().as_micros() as u64;
+                            times[0].fetch_add(us, Ordering::Relaxed);
+                            times[1].fetch_max(us, Ordering::Relaxed);
+                            if std::thread::current().id() == me {
+                                times[2].fetch_add(us, Ordering::Relaxed);
+                            }
                         }
                     }) as Box<dyn FnOnce() + Send>
                 })
                 .collect();
             crate::shadow::wide_run(jobs);
-            let wall = started.elapsed().as_micros() as u64;
-            for (i, v) in [1, wall, n, times[0].load(Ordering::Relaxed), times[1].load(Ordering::Relaxed), times[2].load(Ordering::Relaxed)]
-                .into_iter()
-                .enumerate()
+            #[cfg(feature = "diagnostics")]
             {
-                WIDE_REFRESH[i].fetch_add(v, Ordering::Relaxed);
+                let wall = started.elapsed().as_micros() as u64;
+                for (i, v) in [1, wall, n, times[0].load(Ordering::Relaxed), times[1].load(Ordering::Relaxed), times[2].load(Ordering::Relaxed)]
+                    .into_iter()
+                    .enumerate()
+                {
+                    WIDE_REFRESH[i].fetch_add(v, Ordering::Relaxed);
+                }
             }
             let summed = PREPARING[0].load(Ordering::Relaxed).saturating_sub(before);
             PREPARING[0].fetch_sub(summed.saturating_sub(started.elapsed().as_micros() as u64), Ordering::Relaxed);
@@ -15276,6 +15292,8 @@ struct Meter {
     line_frames: u64,
     /// The logged line's figures since it was last logged.
     headline: Headline,
+    // Existing once-per-second counters, accumulated over the same frames as FPS.
+    heap_window: [f64; 4],
     /// Accumulates the existing submission wait counters over one log window.
     queue_waits: [u64; 6],
     drawn: u64,
@@ -15298,6 +15316,7 @@ impl Meter {
             frames: 0,
             line_frames: 0,
             headline: Headline::default(),
+            heap_window: [0.0; 4],
             queue_waits: [0; 6],
             drawn: crate::draw::drawn(),
             logged: now,
@@ -15320,6 +15339,11 @@ impl Meter {
             let mut steps: Vec<u32> = times.windows(2).map(|w| w[0].abs_diff(w[1])).collect();
             times.sort_unstable();
             steps.sort_unstable();
+            let over100 = times.len() - times.partition_point(|&t| t < 100_000);
+            if over100 != 0 {
+                let over200 = times.len() - times.partition_point(|&t| t < 200_000);
+                tracing::info!("late frames: >=100ms {over100}, >=200ms {over200} over {} frames", times.len());
+            }
             let at = |sorted: &[u32], share: f64| {
                 f64::from(sorted[((sorted.len() - 1) as f64 * share).round() as usize]) / 1e3
             };
@@ -15532,6 +15556,9 @@ impl Meter {
             crate::draw::HEAP_BUFFER_MICROS.swap(0, Ordering::Relaxed) as f64 / 1e3 / frames;
         let [picked_views, picked_copies] =
             [0, 1].map(|i| crate::draw::HEAP_PASS_VIEWS[i].swap(0, Ordering::Relaxed) as f64 / frames);
+        for (sum, rate) in self.heap_window.iter_mut().zip([picked, picked_ms, picked_views, picked_copies]) {
+            *sum += rate * frames;
+        }
         // Copies between depth textures and their colour twins, each way.
         let [twin_to_depth, twin_to_colour] =
             [2, 3].map(|i| crate::resource::TWINS[i].swap(0, Ordering::Relaxed) as f64 / frames);
@@ -15550,6 +15577,11 @@ impl Meter {
             // line, not the last second's `frames`.
             let line_frames = std::mem::take(&mut self.line_frames) as f64;
             self.intervals_line();
+            let [passes, wall_ms, views, copies] = std::mem::take(&mut self.heap_window);
+            if passes > 0.0 {
+                tracing::info!("heap lookups: {:.0} passes, {:.3} ms/pass, {:.0} views/pass, {:.0} copies/pass over {:.0} frames",
+                               passes, wall_ms / passes, views / passes, copies / passes, line_frames);
+            }
             let waits = std::mem::take(&mut self.queue_waits);
             let full = flight_limit::take_full_us();
             if full != 0 || waits.iter().any(|&us| us != 0) {

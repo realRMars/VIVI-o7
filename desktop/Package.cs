@@ -13,7 +13,7 @@ using System.Web.Script.Serialization;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("VIVI o7 Setup")]
 [assembly: AssemblyDescription("VIVI o7 Player setup for Windows x64")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
 
 internal static class Disk {
     public static void Require(bool ok,string message){ if(!ok) throw new InvalidDataException(message); }
@@ -99,7 +99,7 @@ internal static class Package {
                 rsa.VerifyData(manifest,CryptoConfig.MapNameToOID("SHA256"),signature),"The VIVI release signature is invalid.");
         }
         var props=Json.Deserialize<Dictionary<string,object>>(Encoding.UTF8.GetString(manifest));
-        using(var s=new MemoryStream(data)) Disk.Require(props.Count==4 && (string)props["version"]=="1.3.0" &&
+        using(var s=new MemoryStream(data)) Disk.Require(props.Count==4 && (string)props["version"]=="1.3.1" &&
             (string)props["asset"]=="VIVI-o7-win-x64.zip" && Convert.ToInt64(props["size"])==data.Length &&
             String.Equals((string)props["sha256"],Disk.Digest(s),StringComparison.OrdinalIgnoreCase),
             "The VIVI release is incomplete or damaged.");
@@ -179,7 +179,7 @@ internal static class Package {
             }
             if(shortcut){
                 try {
-                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"VIVI o7.lnk");
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"VIVI o7 Preview.lnk");
                     if(!File.Exists(path) && !Directory.Exists(path)){
                         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
                         string tmp=Path.Combine(Path.GetDirectoryName(path),"VIVI-"+Guid.NewGuid().ToString("N")+".lnk");

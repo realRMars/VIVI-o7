@@ -131,7 +131,7 @@ pub(crate) struct HostHeap {
     is_buffer: Box<[std::sync::atomic::AtomicU64]>,
     /// Of those and of the slots that left the set: the ones written since
     /// [`HostHeap::buffer_changes`] last took them.
-    changed: Mutex<std::collections::HashSet<u32>>,
+    changed: Mutex<crate::host::FastSet<u32>>,
     /// Diagnostics: per slot (the title's, then the dynamic ones), why the
     /// placed texture view it was last made from reads nothing
     /// (`crate::nullviews`; 0: it reads its texture, or is no such view).
@@ -1311,9 +1311,8 @@ impl HostHeap {
 
     /// The title slots whose buffer view was written, or went, since the
     /// last call.
-    pub(crate) fn buffer_changes(&self) -> Vec<u32> {
-        let mut changed = self.changed.lock().unwrap_or_else(|e| e.into_inner());
-        std::mem::take(&mut *changed).into_iter().collect()
+    pub(crate) fn buffer_changes(&self, spare: &mut crate::host::FastSet<u32>) -> Vec<u32> {
+        take_changed_slots(&self.changed, spare)
     }
 
     /// Whether title slot `index` is among those the next
@@ -1689,7 +1688,17 @@ impl HostHeap {
     /// any making of the record makes the slot, and a record of no view
     /// makes it null.
     pub(super) fn make_from(&self, index: u32, handle: u64, by: By, again: bool,
-                            mut timing: Option<&mut super::mirror_timing::Timing>) -> Option<View> {
+                            timing: Option<&mut super::mirror_timing::Timing>) -> Option<View> {
+        self.make_snapshot(index, handle, by, again, timing, None)
+    }
+
+    pub(crate) fn mirror_picked(&self, index: u32, handle: u64, entry: &mut Option<u32>) -> Option<View> {
+        *entry = None;
+        self.make_snapshot(index, handle, By::Draw, false, None, Some(entry))
+    }
+
+    fn make_snapshot(&self, index: u32, handle: u64, by: By, again: bool,
+                     mut timing: Option<&mut super::mirror_timing::Timing>, entry: Option<&mut Option<u32>>) -> Option<View> {
         let _zone = larp_tracy::zone_fine!("views: mirror a title slot");
         let for_draw = by == By::Draw;
         // Diagnostics: the title slots device calls write (they must lie
@@ -1738,6 +1747,9 @@ impl HostHeap {
         let sample = timing.as_deref_mut().and_then(super::mirror_timing::Timing::sample);
         let prev_made = self.made[index as usize].load(std::sync::atomic::Ordering::Relaxed);
         let [tag, i, generation] = super::read_record_with::<3>(handle, timing.as_deref_mut());
+        if let Some(entry) = entry {
+            *entry = super::record_entry([tag, i, generation]);
+        }
         // Generations start at 1, so a made slot's key is never 0.
         let key = u64::from(generation) << 32 | u64::from(i);
         let view = (tag == VIEW_TAG).then(|| view_at(i, generation)).flatten();
@@ -2250,23 +2262,16 @@ fn element_size(desc: &D3D12_SHADER_RESOURCE_VIEW_DESC) -> u64 {
 /// The title memory a buffer shader or unordered access view reads: its
 /// address and length.
 pub(crate) fn buffer_range(view: &View) -> Option<(u64, u64)> {
-    let (base, words): (u64, &[u32; 10]) = match view {
-        View::Shader(r, Some(desc)) => (
-            crate::resource::buffer_bytes(*r as crate::object::This)?.0 as u64,
-            desc,
-        ),
-        View::Placed(false, resource, desc) if resource[0] == 1 => (
-            u64::from(desc[10]) | u64::from(desc[11]) << 32,
-            desc[..10].try_into().ok()?,
-        ),
-        View::Unordered(r, _, Some(desc)) => {
-            let base = crate::resource::buffer_bytes(*r as crate::object::This)?.0 as u64;
-            return unordered_range(base, desc);
-        }
-        View::Placed(true, resource, desc) if resource[0] == 1 => {
-            let base = u64::from(desc[10]) | u64::from(desc[11]) << 32;
-            return unordered_range(base, desc[..10].try_into().ok()?);
-        }
+    let (base, _) = raw_buffer_extent(view)?;
+    buffer_range_from(view, base)
+}
+
+fn buffer_range_from(view: &View, base: u64) -> Option<(u64, u64)> {
+    let words: &[u32; 10] = match view {
+        View::Shader(_, Some(desc)) => desc,
+        View::Placed(false, _, desc) => desc[..10].try_into().ok()?,
+        View::Unordered(_, _, Some(desc)) => return unordered_range(base, desc),
+        View::Placed(true, _, desc) => return unordered_range(base, desc[..10].try_into().ok()?),
         _ => return None,
     };
     let desc = srv_desc(words);
@@ -2284,18 +2289,31 @@ pub(crate) fn buffer_range(view: &View) -> Option<(u64, u64)> {
 /// [`make`] finds the host copy by. [`buffer_range`] is the part of it the
 /// view reads.
 pub(crate) fn buffer_extent(view: &View) -> Option<(u64, u64)> {
+    let raw = raw_buffer_extent(view)?;
+    let read = if matches!(view, View::Placed(..)) { buffer_range_from(view, raw.0) } else { None };
+    Some(adjusted_extent(view, raw, read))
+}
+
+fn adjusted_extent(view: &View, (base, width): (u64, u64), read: Option<(u64, u64)>) -> (u64, u64) {
+    if matches!(view, View::Placed(..)) {
+        let end = read.map_or(base.saturating_add(width), |(a, n)| a.saturating_add(n));
+        (base, crate::shadow::view_extent(base, width, end))
+    } else {
+        (base, width)
+    }
+}
+
+fn raw_buffer_extent(view: &View) -> Option<(u64, u64)> {
     match view {
         View::Shader(r, Some(_)) | View::Unordered(r, _, Some(_)) => {
             let (data, len) = crate::resource::buffer_bytes(*r as crate::object::This)?;
             Some((data as u64, len))
         }
-        // The resource description's width, cut to the buffer it pads
-        // (`crate::shadow::view_extent`).
+        // Padded widths are trimmed by adjusted_extent after decoding the range.
         View::Placed(_, resource, desc) if resource[0] == 1 => {
             let base = u64::from(desc[10]) | u64::from(desc[11]) << 32;
             let width = u64::from(resource[4]) | u64::from(resource[5]) << 32;
-            let read_end = buffer_range(view).map_or(base.saturating_add(width), |(at, len)| at.saturating_add(len));
-            Some((base, crate::shadow::view_extent(base, width, read_end)))
+            Some((base, width))
         }
         _ => None,
     }
@@ -2319,7 +2337,7 @@ pub(crate) fn buffer_copy(view: &View) -> Option<(crate::shadow::Found, u64, u64
 /// [`buffer_copy`], with the title range (address, bytes) the copy was
 /// found by: the whole buffer, or the range the view reads.
 pub(crate) fn buffer_copy_by(view: &View) -> Option<((crate::shadow::Found, u64, u64), (u64, u64))> {
-    buffer_copy_watched(view)?.0
+    buffer_copy_watched(view, crate::shadow::found)?.0
 }
 
 /// The host copy as [`buffer_copy_by`] gives it, if the view's memory has
@@ -2331,26 +2349,48 @@ pub(crate) fn buffer_copy_by(view: &View) -> Option<((crate::shadow::Found, u64,
 #[allow(clippy::type_complexity)]
 pub(crate) fn buffer_copy_watched(
     view: &View,
+    mut find: impl FnMut(u64, u64) -> Option<crate::shadow::Found>,
 ) -> Option<(Option<((crate::shadow::Found, u64, u64), (u64, u64))>, (u64, u64))> {
-    let (address, len) = buffer_range(view)?;
+    // Derive the lookup and copy range from a single resource observation.
+    let raw = raw_buffer_extent(view)?;
+    let (address, len) = buffer_range_from(view, raw.0)?;
     if len == 0 {
         return None;
     }
-    let extent = buffer_extent(view);
+    let (base, width) = adjusted_extent(view, raw, Some((address, len)));
     let end = address.saturating_add(len);
-    let watch = extent.map_or((address, end), |(base, width)| {
-        (base.min(address), base.saturating_add(width.max(1)).max(end))
-    });
-    if let Some((base, width)) = extent
-        // (The console is lax: a view may begin past its buffer's end.)
-        && address >= base
+    let watch = (base.min(address), base.saturating_add(width.max(1)).max(end));
+    if address >= base
+        // The view may begin past the buffer end.
         && address - base < width.max(1)
-        && let Some(shadow) = crate::shadow::found(base, width)
+        && let Some(shadow) = find(base, width)
     {
         return Some((Some(((shadow, address, len), (base, width))), watch));
     }
-    let found = crate::shadow::found(address, len).map(|shadow| ((shadow, address, len), (address, len)));
+    let found = find(address, len).map(|shadow| ((shadow, address, len), (address, len)));
     Some((found, watch))
+}
+
+#[test]
+fn binding_v_ranges_share_the_same_descriptor() {
+    let mut resource = [0u32; 14];
+    resource[0] = 1;
+    resource[4] = 1023;
+    let mut desc = [0u32; 16];
+    desc[10] = 4096;
+    desc[1] = 1;
+    desc[4] = 3;
+    desc[6] = 7;
+    desc[7] = 8;
+    let view = View::Placed(false, resource, desc);
+    assert_eq!(buffer_range(&view), Some((4120, 56)));
+    let mut calls = Vec::new();
+    let (found, watch) = buffer_copy_watched(&view, |a, len| { calls.push((a, len)); None }).unwrap();
+    assert!(found.is_none());
+    assert_eq!(watch, (4096, 5119));
+    assert_eq!(calls, vec![(4096, 1023), (4120, 56)]);
+    resource[0] = 3;
+    assert!(buffer_range(&View::Placed(false, resource, desc)).is_none());
 }
 
 /// [`buffer_range`] of an unordered access view of memory at `base`.
@@ -5499,4 +5539,42 @@ mod tests {
             assert!(buffer_view_ok(DXGI_FORMAT_UNKNOWN, 0, 16, 16, false, 4096, uav));
         }
     }
+}
+
+// Hand writers an empty set before walking the completed one. A write
+// to the same slot during the drain must survive until the next pass.
+fn take_changed_slots(
+    changed: &Mutex<crate::host::FastSet<u32>>,
+    spare: &mut crate::host::FastSet<u32>,
+) -> Vec<u32> {
+    debug_assert!(spare.is_empty());
+    {
+        let mut batch = changed.lock().unwrap_or_else(|e| e.into_inner());
+        std::mem::swap(&mut *batch, spare);
+    }
+    let slots: Vec<u32> = spare.drain().collect();
+    // A first pass can contain the entire heap. Bound steady state storage.
+    if spare.capacity() > 16384 {
+        *spare = Default::default();
+    }
+    slots
+}
+
+#[test]
+fn run559_changed_slots_keep_later_writes_and_reuse_empty_storage() {
+    let changed = Mutex::new(crate::host::FastSet::default());
+    let mut spare = crate::host::FastSet::default();
+    changed.lock().unwrap().extend([1, 1, 7, 3]);
+    let mut result = take_changed_slots(&changed, &mut spare);
+    result.sort_unstable();
+    assert_eq!(result, [1, 3, 7]);
+    let capacity = spare.capacity();
+    assert!(capacity >= 3 && spare.is_empty());
+    changed.lock().unwrap().extend([7, 7]);
+    assert_eq!(take_changed_slots(&changed, &mut spare), [7]);
+    assert_eq!(changed.lock().unwrap().capacity(), capacity);
+    assert!(take_changed_slots(&changed, &mut spare).is_empty());
+    changed.lock().unwrap().extend(0..20000);
+    assert_eq!(take_changed_slots(&changed, &mut spare).len(), 20000);
+    assert_eq!(spare.capacity(), 0);
 }

@@ -176,15 +176,19 @@ fn with_state_raw(
     f: impl FnOnce(&crate::host::HostList, &mut crate::draw::State),
 ) {
     let Some(list) = host_list(this) else { return };
+    let probe=crate::framewaits::wake::command();
     #[cfg(feature = "diagnostics")]
     let started = std::time::Instant::now();
     // SAFETY: the title passes one of our lists.
     let state = unsafe { &(*this.cast::<List>()).state };
     let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
+    let locked=if probe!=0 {crate::framewaits::wake::acquired()} else {0};
     if mark_used {
         guard.mark_used();
     }
     f(list, &mut guard);
+    drop(guard);
+    if probe!=0 {crate::framewaits::wake::returned(probe,locked);}
     #[cfg(feature = "diagnostics")]
     crate::copystat::recorded(started);
 }

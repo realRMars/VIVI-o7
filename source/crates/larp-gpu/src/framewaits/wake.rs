@@ -117,6 +117,7 @@ struct Producer {
     sleep_us: u32,
     lead: Lead,
     starts: Option<DrawStarts>,
+    before_draw: BeforeDraw,
     api: u8,
     sites: [u32; 2],
 }
@@ -139,6 +140,155 @@ thread_local! {
     static LAST_SAMPLE: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
     static ELIGIBLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static ACTIVITY: std::cell::Cell<Option<Activity>> = const { std::cell::Cell::new(None) };
+}
+
+// XTaskQueue delivery happens after any requested delay. Keep the callback
+// boundary exact even for direct dispatch, nested callbacks and cancellation.
+// The engine can also dispatch private jobs without crossing this API.
+#[derive(Clone,Copy)]
+struct Job { ready:u64, start:u64 }
+#[derive(Default,Clone,Copy,Debug)]
+struct BeforeDraw {
+    queue:Option<(u32,u32)>,
+    resumed:Option<(u32,u32,Option<u64>)>,
+    command:Option<(u32,Option<u64>)>,
+    spans:ListSpans,
+}
+thread_local! {
+    static JOB:std::cell::Cell<Option<Job>>=const{std::cell::Cell::new(None)};
+    static RESUMED:std::cell::Cell<Option<(u64,u64,Option<u64>)>>=const{std::cell::Cell::new(None)};
+    static COMMAND:std::cell::Cell<Option<(u64,u64,Option<u64>)>>=const{std::cell::Cell::new(None)};
+    static LIST_SPANS:std::cell::Cell<ListSpans>=const{std::cell::Cell::new(ListSpans::ZERO)};
+    static ENTERED:std::cell::Cell<u64>=const{std::cell::Cell::new(0)};
+}
+static JOBS:[AtomicU64;5]=[const{AtomicU64::new(0)};5];
+
+/// Timestamp at the port's ready boundary, excluding intentional delay.
+pub fn assigned() -> Option<u64> {
+    crate::cardzones::times().then(super::now)
+}
+/// Guard is local to this thread, including nested queue dispatch.
+pub fn callback<T>(ready:Option<u64>, f:impl FnOnce()->T) -> T {
+    struct Restore(Option<Job>);
+    impl Drop for Restore { fn drop(&mut self) { JOB.set(self.0); } }
+    if ready.is_none() && JOB.get().is_none() {return f()}
+    let inner=ready.map(|ready| {
+        let start=super::now();
+        JOBS[0].fetch_add(1,std::sync::atomic::Ordering::Relaxed);
+        Job{ready,start}
+    });
+    let _restore=Restore(JOB.replace(inner));
+    f()
+}
+fn first_job(now:u64)->Option<(u32,u32)> {
+    let job=JOB.take()?;
+    let queue=micros(job.start.checked_sub(job.ready)?);
+    let build=micros(now.checked_sub(job.start)?);
+    use std::sync::atomic::Ordering::Relaxed;
+    JOBS[1].fetch_add(1,Relaxed);
+    JOBS[2].fetch_add(queue.into(),Relaxed);
+    JOBS[3].fetch_add(build.into(),Relaxed);
+    JOBS[4].fetch_max(u64::from(queue)+u64::from(build),Relaxed);
+    Some((queue,build))
+}
+pub(super) fn report_jobs(){
+    let [callbacks,draw_jobs,queue_us,build_us,peak_us]=JOBS.each_ref().map(|v|v.swap(0,std::sync::atomic::Ordering::Relaxed));
+    tracing::info!(target:"larp_gpu::host",callbacks,draw_jobs,queue_us,build_us,peak_us,"VIVI ready to draw");
+}
+// An object wait's successful return is a timing landmark, not proof
+// that it assigned a job. Consume on the next draw even outside a watch.
+fn before_draw(since:u64,now:u64,resume:Option<(u64,u64,Option<u64>)>,
+    cmd:Option<(u64,u64,Option<u64>)>, id:u64, cycles:Option<u64>) -> BeforeDraw {
+    let spent=|start:Option<u64>|cycles?.checked_sub(start?);
+    let resumed=resume.and_then(|(start,end,c)|{
+        let delay=now.checked_sub(end)?;
+        if delay>1_000_000_000 || end<since {return None}
+        Some((micros(end.checked_sub(start)?),micros(delay),spent(c)))
+    });
+    let command=cmd.and_then(|(generation,at,c)|{
+        if generation!=id || at<since {return None}
+        Some((micros(now.checked_sub(at)?),spent(c)))
+    });
+    let spans=LIST_SPANS.get();
+    let spans=if spans.id==id && command.is_some(){spans}else{ListSpans::ZERO};
+    BeforeDraw{queue:None,resumed,command,spans}
+}
+// Charge only outermost with_state_raw calls completed before the draw.
+// The unaccounted interval can include engine work, other APIs or a
+// descheduled thread. A lock interval includes the time to acquire it.
+#[derive(Default,Debug,Clone,Copy)]
+struct ListSpans { id:u64, inside:u64, acquire:u64, max:u64, calls:u32, nested:bool }
+impl ListSpans {
+    const ZERO:Self=Self{id:0,inside:0,acquire:0,max:0,calls:0,nested:false};
+    fn finish(&mut self,start:u64,locked:u64,done:u64) {
+        self.nested=false;
+        let elapsed=done.saturating_sub(start);
+        self.inside=self.inside.saturating_add(elapsed);
+        self.max=self.max.max(elapsed);
+        self.calls=self.calls.saturating_add(1);
+        self.acquire=self.acquire.saturating_add(locked.saturating_sub(start).min(elapsed));
+    }
+}
+#[inline]
+pub(crate) fn command() -> u64 {
+    if !ELIGIBLE.get() {return 0;}
+    let phase=PHASE.load(Acquire);
+    if phase & MASK != ARMED || ENTERED.get()==phase {return 0;}
+    let id=phase & !MASK;
+    if DRAWS.get().0==id {ENTERED.set(phase);return 0;}
+    start_command(id)
+}
+#[cold]
+#[inline(never)]
+fn start_command(id:u64)->u64 {
+    let mut state=LIST_SPANS.get();
+    if state.nested {return 0;}
+    let now=super::now().max(1);
+    if state.id!=id {
+        state=ListSpans{id,..ListSpans::ZERO};
+        COMMAND.set(Some((id,now,preserving_cycles())));
+    }
+    state.nested=true;
+    LIST_SPANS.set(state);
+    now
+}
+#[cold]
+#[inline(never)]
+pub(crate) fn acquired()->u64 { super::now() }
+#[cold]
+#[inline(never)]
+pub(crate) fn returned(start:u64,locked:u64) {
+    let done=super::now();
+    let mut state=LIST_SPANS.get();
+    state.finish(start,locked,done);
+    LIST_SPANS.set(state);
+}
+#[test]
+fn scopes_never_cross_prior_command_samples() {
+    let mut s=ListSpans{id:8,..ListSpans::ZERO};
+    s.finish(1_000,1_500,2_800);
+    s.finish(5_000,5_300,5_500);
+    assert_eq!((s.inside,s.acquire,s.max,s.calls),(2300,800,1800,2));
+    LIST_SPANS.set(s);
+    assert_eq!(before_draw(1000,7000,None,Some((8,1000,None)),8,None).spans.inside,2300);
+    assert_eq!(before_draw(1000,7000,None,Some((16,1000,None)),16,None).spans.inside,0);
+    LIST_SPANS.set(ListSpans::ZERO);
+}
+#[test]
+fn scopes_never_cross_callback_or_generation() {
+    let start=super::now();
+    callback(Some(start),||{
+        callback(None,||assert!(first_job(super::now()).is_none()));
+        callback(Some(start),||assert!(first_job(super::now()).is_some()));
+        assert!(first_job(super::now()).is_some());
+        assert!(first_job(super::now()).is_none());
+    });
+    assert!(JOB.get().is_none());
+    let samples=before_draw(2000,9000,Some((1000,3000,Some(8))),Some((8,4000,Some(10))),8,Some(18));
+    assert_eq!(samples.resumed,Some((2,6,Some(10))));
+    assert_eq!(samples.command,Some((5,Some(8))));
+    let stale=before_draw(2000,9000,Some((1000,1500,None)),Some((16,4000,None)),8,None);
+    assert!(stale.resumed.is_none() && stale.command.is_none());
 }
 
 fn micros(ns: u64) -> u32 {
@@ -265,7 +415,9 @@ impl Activity {
 // extend coverage. All other draws only increment a thread-local count.
 #[inline]
 pub(super) fn draw(now: u64) {
+    let job=if JOB.get().is_some(){first_job(now)}else{None};
     if !ELIGIBLE.get() { return; }
+    let resume=RESUMED.take();
     let phase = PHASE.load(Acquire);
     if phase & MASK != ARMED { return; }
     let id = phase & !MASK;
@@ -275,20 +427,26 @@ pub(super) fn draw(now: u64) {
         DRAWS.set((id, count, deadline));
         return;
     }
-    sample_draw(phase, now, count);
+    sample_draw(phase, now, count, job, resume);
 }
 
 // Keep the larger Activity copy and optional cycle query out of the
 // code and stack frame shared by every draw and dispatch.
 #[cold]
 #[inline(never)]
-fn sample_draw(phase: u64, now: u64, count: u32) {
+fn sample_draw(phase: u64, now: u64, count: u32, job:Option<(u32,u32)>, resume:Option<(u64,u64,Option<u64>)>) {
     let id = phase & !MASK;
     let since = FOLLOW_START.load(Acquire);
     if now < since || PHASE.load(Acquire) != phase { return; }
     if count == 1 { publish_draw(&STARTS, slow::worker(), id, (now - since) / 1000); }
     let mut span = ACTIVITY.get().filter(|s| s.id == id)
         .unwrap_or(Activity { id, first: now, ..Default::default() });
+    if count==1 {
+        let cmd=COMMAND.take();
+        let cycles=if cmd.is_some() || resume.is_some(){preserving_cycles()}else{None};
+        span.sample.before_draw=before_draw(since,now,resume,cmd,id,cycles);
+        span.sample.before_draw.queue=job;
+    }
     span.tick(since, now, preserving_cycles);
     DRAWS.set((id, count, if span.cycles.is_some() { u64::MAX } else { since.saturating_add(SAMPLE_US * 1000) }));
     ACTIVITY.set(Some(span));
@@ -524,6 +682,21 @@ impl Detail {
                         let _ = write!(line, " sender_draw_first_us={} sender_draw_peers={} sender_peer_first_us={}",
                             d.own_us, d.peers, first);
                     }
+                    let b=p.before_draw;
+                    if let Some((queue,build))=b.queue {
+                        let _=write!(line," sender_job_queue_us={queue} sender_job_build_us={build}");
+                    }
+                    if let Some((wait,delay,c))=b.resumed {
+                        let _=write!(line," sender_resume_wait_us={wait} sender_resume_draw_us={delay} sender_resume_cycles={}",c.map_or(-1,|v|v as i64));
+                    }
+                    if let Some((delay,c))=b.command {
+                        let _=write!(line," sender_command_draw_us={delay} sender_command_cycles={}",c.map_or(-1,|v|v as i64));
+                    }
+                    if b.spans.calls>0 {
+                        let s=b.spans;
+                        let _=write!(line," sender_list_calls={} sender_list_us={} sender_list_acquire_us={} sender_list_max_us={}",
+                            s.calls,micros(s.inside),micros(s.acquire),micros(s.max));
+                    }
                     if p.lead.lead_us > 0 {
                         let _ = write!(line, " sender_prior_us={} sender_lead_us={} sender_lead_cycles={}",
                             p.lead.prior_us, p.lead.lead_us, p.lead.cycles);
@@ -576,6 +749,13 @@ pub fn observe(objects: u32, api: u8, key: impl FnOnce() -> usize, sites: fn() -
         // SAFETY: same calling thread, before forwarding the original call.
         unsafe { SetLastError(saved) };
         let result = wait();
+        if result.wrapping_sub(WAIT_OBJECT_0)<objects {
+            let returned=super::now();
+            let cycles=if returned.saturating_sub(began)>=50_000 || PHASE.load(Acquire)&MASK==ARMED {
+                preserving_cycles()
+            } else { None };
+            RESUMED.set(Some((began,returned,cycles)));
+        } else { RESUMED.set(None); }
         activity(Some((began, api, result)), sites);
         result
     };

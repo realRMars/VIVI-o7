@@ -727,3 +727,58 @@ fn half_raster_six_target_order() {
     }
     eprintln!("Six shuffled R32 outputs identical across binding modes, all 6144 pixels matched their expected slot and position");
 }
+
+#[test]
+#[ignore = "requires NVIDIA and the matched local catalogue"]
+fn compute_contract_catalogue() {
+    use crate::pipeline::created::{GraphicsStates, ListedShaders, visit_listed};
+    use nomesh_screen::emit as nm;
+    let dir=std::path::PathBuf::from(std::env::var_os("LARP_TEST_MESH_CATALOG").unwrap());
+    crate::shader_replace::open().unwrap();
+    assert!(host().unwrap().mesh_shaders());
+    nm::set_host_nvidia(true);
+    nm::set_host_wave_range(32,32);
+    nm::set_mesh_emulation(true);
+    nm::set_view_heap_limit(larp_shader::emit::view_heap_limit());
+    nm::set_view_title_limit(larp_shader::emit::view_title_limit());
+    let bytes = std::fs::read(dir.join("created-shaders.bin")).unwrap();
+    let recipes = std::fs::read(dir.join("created-pipelines.bin")).unwrap();
+    let (mut index, _) = ListedShaders::new(&bytes);
+    let mut pairs = std::collections::BTreeSet::new();
+    let mut states = GraphicsStates::default();
+    visit_listed(&recipes, |record| {
+        let Some(&(_,id))=record.shaders().iter().find(|(s,_)|*s=="mesh") else {return};
+        let Some(&(_,ps))=record.shaders().iter().find(|(s,_)|*s=="pixel") else {return};
+        if !matches!(id,0x674e860f9713b8ce | 0xdbbc6ccc56963935) {return;}
+        let mesh=index.resolve("mesh",id).unwrap();
+        let n=mesh.translated().unwrap();
+        let h=&n.host;
+        let (gs,_)=record.graphics_cached(&mut states);
+        let g=gs.as_ref().unwrap();
+        let targets=g.targets.NumRenderTargets;
+        if !pairs.insert((id,ps,targets)) {return;}
+        eprintln!("variant {id:x} {ps:x} rt={targets}");
+        let pixel=index.resolve("pixel",ps).unwrap();
+        let plan=HostPipeline::new(&[mesh.clone(),pixel],Some(g),false).expect("native");
+        eprintln!("contract {id:x} actual={} stores_by_addr={} samples={} hash={}",plan.hybrid.is_some(),n.stores_by_address,g.samples.Count,mesh.hash);
+        let expected=targets==6 && ps==0x3b8e20bfbc47af72;
+        if !expected {
+            assert!(plan.hybrid.is_none());
+            return;
+        }
+        assert!(plan.counted_mesh);
+        assert_eq!(plan.hybrid.as_ref().expect("costly pair").family.groups(),
+            if id==0x674e860f9713b8ce {740} else {307});
+        eprintln!("path {id:x} hybrid={} counted={}",plan.hybrid.is_some(),plan.counted_mesh);
+        let f=nm::translate(&mesh.container).expect("CS");
+        let emu=f.mesh_emu.as_ref().unwrap();
+        macro_rules! eq { ($a:ident)=>{format!("{:?}",h.$a)==format!("{:?}",f.$a)} }
+        eprintln!("pair {id:016x} {ps:016x} RT={} flags={:?} group={} gid={} cbvs={} srvs={} uavs={} uf={} data={} smp={} static={} indexed={} half={} reads={} slots={} extras={} words={}/{}",
+        g.targets.NumRenderTargets,[g.depth_bounds,n.replaced,n.stores,n.stores_images],emu.group_bytes(),emu.reads_group_id,eq!(root_cbvs),eq!(root_srvs),eq!(root_uavs),h.root_uavs.len(),eq!(user_data),eq!(samplers),eq!(static_samplers),eq!(root_indexed_views),eq!(half_views),eq!(constant_reads),eq!(slot_views),h.direct_constants.len(),h.user_data_dwords(),f.user_data_dwords());
+    });
+    assert!(crate::draw::hybrid::router().is_some());
+    assert_eq!(pairs.iter().filter(|(_,_,n)|*n==6).count(),16);
+    for id in [0x674e860f9713b8ce,0xdbbc6ccc56963935] {
+        assert!(pairs.contains(&(id,0x3b8e20bfbc47af72,6)));
+    }
+}

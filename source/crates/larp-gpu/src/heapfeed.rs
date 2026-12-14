@@ -219,6 +219,7 @@ struct Heap {
 struct Feed {
     heap: Option<Heap>,
     queued: Vec<Queued>,
+    folds: [u64;4],
     staging: Staging,
     /// The ranges the card alone writes, `[from, to)`, sorted and apart
     /// ([`cards_own`]).
@@ -239,6 +240,7 @@ struct Feed {
 static FEED: Mutex<Feed> = Mutex::new(Feed {
     heap: None,
     queued: Vec::new(),
+    folds: [0;4],
     staging: Staging::new("upload memory of the fed graphics heap", uploads_made),
     cards_own: Vec::new(),
     #[cfg(feature = "diagnostics")]
@@ -368,6 +370,57 @@ fn can_coalesce_span(
     }
 }
 
+// No overlap may intervene between the first write and a replacement.
+// Only touch the tail. Searching eight entries on the hot path
+// found under one fully covered range per thousand writes in R.
+fn fold_target<T>(queue: &[T], at: u64, len: u64, span: impl Fn(&T)->(u64,u64)) -> Option<(usize,u64)> {
+    let end=at.checked_add(len)?;
+    if len == 0 {return None}
+    let (start,old)=span(queue.last()?);
+    if at < start || at>start.checked_add(old)? || end<=start { return None; }
+    Some((queue.len()-1,at-start))
+}
+
+#[test]
+fn scopes_never_cross_newer_writers() {
+    let pick=|rows:&[(u64,u64)],at,n|fold_target(rows,at,n,|r|*r);
+    assert_eq!(pick(&[(0,64),(24,8)],16,32),None);
+    assert_eq!(pick(&[(0,64),(24,8)],25,2),Some((1,1)));
+    assert_eq!(pick(&[(0,64),(80,8)],30,32),None);
+    assert_eq!(pick(&[(0,64),(80,8)],30,35),None);
+    let mut rows:Vec<(u64,Vec<u8>)>=Vec::new();
+    let mut expected=[0;256];
+    for i in 0..8000usize {
+        let at=(i*79^(i/9)*31)%217;
+        let len=1+(i*13)%39;
+        let value=(i%239+1) as u8;
+        expected[at..at+len].fill(value);
+        if let Some((j,delta))=fold_target(&rows,at as u64,len as u64,|r|(r.0,r.1.len() as u64)){
+            let bytes=&mut rows[j].1;
+            let d=delta as usize;
+            bytes.resize(bytes.len().max(d+len),0);
+            bytes[d..d+len].fill(value);
+        } else {rows.push((at as u64,vec![value;len]))}
+        if i%113==112 || i==7999 {
+            let mut got=[0;256];
+            for (off,bytes) in rows.drain(..) {got[off as usize..off as usize+bytes.len()].copy_from_slice(&bytes)}
+            assert_eq!(expected,got);
+            expected.fill(0);
+        }
+    }
+}
+
+static FOLDS:[AtomicU64;5]=[const{AtomicU64::new(0)};5];
+thread_local! {
+    static SPARE_QUEUE:std::cell::Cell<Vec<Queued>>=const{std::cell::Cell::new(Vec::new())};
+}
+pub(crate) fn recycle(queue:Vec<Queued>) {
+    if queue.is_empty() && (64..=32768).contains(&queue.capacity()) { SPARE_QUEUE.set(queue); }
+}
+pub(crate) fn report_folds() {
+    let [writes,replaced,extended,covered,commands]=FOLDS.each_ref().map(|v|v.swap(0,Ordering::Relaxed));
+    tracing::info!(target:"larp_gpu::host",writes,replaced,extended,covered,commands,"VIVI heap writes");
+}
 impl Feed {
     /// Appends a queued copy, coalescing with the previous entry when both
     /// come from the same staging arena and touch contiguously in both upload
@@ -397,21 +450,38 @@ impl Feed {
     /// made, and nothing was taken or queued.
     fn queue(&mut self, start: usize, from: usize, to: usize, made: &mut Option<Made>) -> Result<(), Want> {
         let len = (to - from) as u64;
-        let Piece { buffer, offset, data, arena } = self.staging.cut_from(len, made)?;
-        // With the check: taken into the model, and from there into the
-        // upload memory (write-combined: not read back).
+        let at = (from - start) as u64;
+        let mut fresh = None;
+        let data = if let Some((i,delta)) = fold_target(&self.queued,at,len,|q|(q.at,q.len))
+            && let q = &mut self.queued[i]
+            && let Some(arena) = q.arena
+            && let Some(data) = self.staging.amend_feed(arena,&q.buffer,q.offset,q.len,delta,len)
+        {
+            let end = delta+len;
+            self.folds[1+usize::from(end>q.len)] += 1;
+            self.folds[3] += len.min(q.len-delta);
+            q.len=q.len.max(end);
+            data
+        } else {
+            let piece = self.staging.cut_from(len,made)?;
+            let data = piece.data;
+            fresh = Some(piece);
+            data
+        };
+        self.folds[0] += 1;
+        // Read once at announcement, never read back write-combined data.
         #[cfg(feature = "diagnostics")]
         if let Some(model) = &mut self.model {
             let beside = &mut model[from - start..to - start];
             take(from, beside.as_mut_ptr(), to - from);
-            // SAFETY: `data` is mapped upload memory of `to - from` bytes,
-            // apart from the model.
-            unsafe { std::ptr::copy_nonoverlapping(beside.as_ptr(), data, to - from) };
-            self.push_queued(buffer, offset, arena, (from - start) as u64, len);
-            return Ok(());
+            // SAFETY: the locked pending mapping is separate from the model.
+            unsafe { std::ptr::copy_nonoverlapping(beside.as_ptr(),data,to-from) };
+        } else { take(from,data,to-from); }
+        #[cfg(not(feature = "diagnostics"))]
+        take(from,data,to-from);
+        if let Some(Piece {buffer,offset,arena,..}) = fresh {
+            self.push_queued(buffer,offset,arena,at,len);
         }
-        take(from, data, to - from);
-        self.push_queued(buffer, offset, arena, (from - start) as u64, len);
         Ok(())
     }
 }
@@ -1807,7 +1877,11 @@ pub(crate) fn take_for_send(number: u64) -> Option<(Vec<Queued>, ID3D12Resource)
         if feed.queued.is_empty() {
             None
         } else {
-            let queued = std::mem::take(&mut feed.queued);
+            let queued = std::mem::replace(&mut feed.queued, SPARE_QUEUE.take());
+            for (counter,n) in FOLDS.iter().zip(std::mem::take(&mut feed.folds)) {
+                counter.fetch_add(n,Ordering::Relaxed);
+            }
+            FOLDS[4].fetch_add(queued.len() as u64,Ordering::Relaxed);
             // Feed::queue cuts and enqueues under this same lock. We took
             // the entire queue, so every pending arena cut belongs to this
             // submission. Standalone buffers still retire after the copy.
@@ -1829,7 +1903,7 @@ pub(crate) fn take_for_send(number: u64) -> Option<(Vec<Queued>, ID3D12Resource)
 /// pieces taken by `number`. The submission's queue goes behind them where
 /// its lists are sent (`Host::behind_copies`).
 pub(crate) fn send(host: &crate::host::Host, number: u64) {
-    let Some((queued, buffer)) = take_for_send(number) else { return };
+    let Some((mut queued, buffer)) = take_for_send(number) else { return };
     // Borrow both destination (`&buffer`) and source (`&q.buffer`) via `CopyRef`
     // so `copy_send_refs` performs zero per-copy COM AddRef/Release traffic.
     let copies: Vec<CopyRef<'_>> = queued
@@ -1846,11 +1920,12 @@ pub(crate) fn send(host: &crate::host::Host, number: u64) {
     host.copy_send_refs(number, &copies);
     // A buffer of its own is kept until this submission has finished (its
     // queue ran behind the copy); an arena's piece by its arena.
-    for q in queued {
+    for q in queued.drain(..) {
         if q.arena.is_none() {
             crate::host::retire(q.buffer);
         }
     }
+    recycle(queued);
 }
 
 #[cfg(test)]

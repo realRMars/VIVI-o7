@@ -4,7 +4,7 @@
 function Get-ViviPortableRoot {
     $base=[Environment]::GetFolderPath('LocalApplicationData')
     if(!$base){throw 'Windows could not locate your local application data.'}
-    return [IO.Path]::Combine($base,'VIVI o7','Player')
+    return [IO.Path]::Combine($base,'VIVI o7 Preview','Player')
 }
 function Confirm-ViviLocalPath([string]$Path){
     if($Path -notmatch '\A[A-Za-z]:\\[^:*?"<>|\x00-\x1f]+\z' -or

@@ -208,6 +208,9 @@ fn frame_lows_match_the_sorted_tail_across_cutoffs_and_ties() {
     }
 }
 
+#[cfg(windows)]
+mod thermal;
+
 mod sampler {
     use std::collections::VecDeque;
     use std::sync::{Mutex, MutexGuard};
@@ -326,6 +329,48 @@ mod sampler {
             text: text.into(),
             tone,
         }
+    }
+
+    #[cfg(windows)]
+    fn thermal_row([cpu, gpu]: [super::thermal::State; 2]) -> Row {
+        use super::thermal::State;
+        let lamp = |col, name: &str, state| {
+            let red = Tone::Rgb([255, 91, 87]);
+            let (label,tone) = match state {
+                State::Unknown => ("N/A", Tone::Dim),
+                State::Clear => ("OK", Tone::Rgb([100, 235, 142])),
+                State::External => ("EXT", red),
+                State::Limit => ("LIM", red),
+                State::Htc => ("HTC", red),
+            };
+            span(col,format!("● {name} {label}"),tone)
+        };
+        Row {
+            band: Band::Plain,
+            spans: vec![span(0,"Thermal",Tone::Dim),lamp(9,"CPU",cpu),lamp(20,"GPU",gpu)],
+        }
+    }
+
+    #[cfg(all(test,windows))]
+    #[test]
+    fn thermal_lights_fit_and_draw_at_native_width() {
+        use super::thermal::State::*;
+        for cpu in [Unknown,Clear,Htc,External,Limit] {
+            for gpu in [Unknown,Clear,Limit] {
+                let row = thermal_row([cpu,gpu]);
+                let panel = Panel { columns: COLUMNS, rows: vec![row] }.fit(COLUMNS);
+                assert_eq!(panel.columns, COLUMNS);
+                let pic = crate::overlay::raster(&panel, crate::overlay::Look::corner(1.0));
+                for (sp,state) in panel.rows[0].spans.iter().skip(1).zip([cpu,gpu]) {
+                    assert!(sp.text.starts_with('●'));
+                    if state == Unknown { assert_eq!(sp.tone,Tone::Dim); continue; }
+                    let color = if state == Clear { [100,235,142] } else { [255,91,87] };
+                    assert_eq!(sp.tone,Tone::Rgb(color));
+                    assert!(pic.pixels.contains(&color));
+                }
+            }
+        }
+        assert!(crate::overlay::font::glyph('●')[6].iter().all(|&on| on));
     }
 
     /// A span that ends at the panel's right edge.
@@ -526,6 +571,8 @@ mod sampler {
                     Tone::Value,
                 ));
             }
+            #[cfg(windows)]
+            rows.push(thermal_row(super::thermal::lights()));
             // Memory: the process's committed private memory, labelled
             // Commit, not RAM: it counts pages committed whether in the PC's
             // physical memory or not, so it reads above the resident figure

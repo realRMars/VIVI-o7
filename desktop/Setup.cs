@@ -19,7 +19,7 @@ internal class Setup {
     readonly string[] panels={"SystemPage","KitPage","FilesPage","ReviewPage","DonePage"};
     readonly string[] stages={"System check","Support files","Your folders","Review","Finish"};
     readonly string[] headers={"Let’s get set up.","Bring the graphics stack.","Connect your files.","Ready to install?","VIVI is ready."};
-    readonly string player=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"VIVI o7\Player");
+    readonly string player=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"VIVI o7 Preview\Player");
     readonly Brush lime=(Brush)new BrushConverter().ConvertFromString("#CAFF00");
     int page;
     bool ok,busy,valid;
@@ -48,7 +48,7 @@ internal class Setup {
         for(int i=0;i<stages.Length;i++){
             Find<StackPanel>("Steps").Children.Add(new TextBlock{Text="0"+(i+1)+"    "+stages[i],Margin=new Thickness(0,0,0,24),FontWeight=FontWeights.SemiBold,FontSize=14});
         }
-        Box("Destination").Text=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Programs\VIVI o7");
+        Box("Destination").Text=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Programs\VIVI o7 Preview");
         Click("Exit",()=>{if(busy){if(token!=null)token.Cancel();}else win.Close();});
         win.Closing+=(s,e)=>{if(busy){e.Cancel=true;if(token!=null)token.Cancel();}};
         Click("Back",()=>{if(page>0 && page<4)Show(page-1);});
@@ -63,7 +63,7 @@ internal class Setup {
             if(pick.ShowDialog(win)==true)CheckKit(pick.FileName);
         });
         Click("BrowseBin",()=>Folder("Select the extracted Larp bin folder",p=>CheckKit(p)));
-        Click("BrowseFolder",()=>Folder("Select a parent folder for VIVI o7",p=>{Box("Destination").Text=Path.Combine(p,"VIVI o7");Say("Setup creates a new folder.");}));
+        Click("BrowseFolder",()=>Folder("Select a parent folder for VIVI o7",p=>{Box("Destination").Text=Path.Combine(p,"VIVI o7 Preview");Say("Setup creates a new folder.");}));
         Click("BrowseTitle",()=>{
             var pick=new OpenFileDialog{Title="Select your own local title",Filter="Local Windows executable|*.exe",CheckFileExists=true};
             if(pick.ShowDialog(win)==true){
@@ -237,7 +237,7 @@ internal class Setup {
         Label("Gpu").Text=Gpu();
         Label("KitResult").Text="11 libraries verified    /    Direct3D 12, DLSS, FSR and Visual C++\nVIVI supplies its own compiled shader set.";
         Find<CheckBox>("Later").IsChecked=true;
-        Label("Installed").Text="VIVI o7\nAutomatic updates are off by default.";
+        Label("Installed").Text="VIVI o7 Preview\nAutomatic updates are off by default.";
         Find<ProgressBar>("Bar").Value=100;
         valid=true;
         for(int i=0;i<5;i++){

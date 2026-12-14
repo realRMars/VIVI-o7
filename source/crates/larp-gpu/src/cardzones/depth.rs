@@ -153,9 +153,14 @@ fn begin(list: &ID3D12GraphicsCommandList, at: u32) -> Option<Sample> {
 pub(super) fn mesh_sample(list: &ID3D12GraphicsCommandList, at: u32, partner: usize) -> Option<Sample> {
     // Alternate strides to break recurring draw patterns at the same
     // mean rate. A frequent partner cannot consume a rare one's turn.
-    static SEQUENCE: [AtomicU64; super::PARTNERS.len()] = [const { AtomicU64::new(0) }; super::PARTNERS.len()];
+    const N: usize = super::PARTNERS.len() + super::WATCH.len();
+    static SEQUENCE: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
     let n = SEQUENCE[partner].fetch_add(1, Ordering::Relaxed);
-    if !matches!(n % 134, 0 | 61) { return None; }
+    if partner >= super::PARTNERS.len() {
+        // One existing slot per sampled list, at most. Dephase the eight
+        // families without enabling an additional readback or waiting.
+        if !matches!(n % 34, 0 | 15) { return None; }
+    } else if !matches!(n % 134, 0 | 61) { return None; }
     begin_probe(list, at, true)
 }
 

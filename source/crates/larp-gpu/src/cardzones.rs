@@ -422,7 +422,8 @@ fn marked(
     // When this is the last mark, later PSOs can share its interval because
     // their marks no longer fit. Do not credit those draws to a mesh query.
     let partner = if sampled && m.sample.is_none() && m.marks.len() + 1 < limit() {
-        family_bucket(&name).map(|(base, _)| mesh_partner(base))
+        if camera_on() { watched(&name).map(|slot| slot + PARTNERS.len()) }
+        else { family_bucket(&name).map(|(base, _)| mesh_partner(base)) }
     } else { None };
     m.marks.push(Mark { scope, name, sampled });
     if let Some(start) = depth {
@@ -931,6 +932,41 @@ struct QueueSums {
     depth_detail: depth::Detail,
     family: [FamilyCost; FAMILY_BUCKETS.len()],
     plain_six: [PartnerCost; PARTNERS.len()],
+    camera: [FamilyCost; WATCH.len()],
+    phases: std::collections::HashMap<&'static str, Sum>,
+    joined: [[Sum; 2]; WATCH.len()],
+    linked: [Sum; WATCH.len()],
+    associations: std::collections::HashMap<(usize,&'static str,bool),Sum>,
+}
+
+// Report only the samples already taken on grouped lists. A pipeline
+// interval includes the pixel pass. Neither phase nor shader subsets are
+// additional queue time. The linked counter is a subset, not additional time.
+const WATCH: [&str; 8] = ["29f7805ffefc2e63", "fd08d25a8c755b78",
+    "18bbb989c875c8fb", "0a2ea81ca59d6510", "adc5c689b0552cc2",
+    "674e860f9713b8ce", "dbbc6ccc56963935", "ff2afa5e9a460ff0"];
+
+fn camera_on() -> bool {
+    static ENABLE: OnceLock<bool> = OnceLock::new();
+    *ENABLE.get_or_init(|| larp_core::switch::on("VIVI_CAMERA_MESH")) && focused()
+}
+
+fn watched(name: &str) -> Option<usize> {
+    let text = name.strip_prefix("draws: ")?;
+    let stage = text.split_once(" + ").map_or(text, |(first,_)|first);
+    let rest = stage.strip_prefix("mesh ").or_else(|| stage.rsplit_once("[mesh ").map(|s|s.1))?;
+    let hash = rest.split([' ', ']']).next()?;
+    let i = WATCH[..8].iter().position(|&m| m==hash)?;
+    Some(i)
+}
+
+#[test]
+fn watched_mesh_requires_exact_stage_and_link() {
+    assert_eq!(watched("draws: mesh ff2afa5e9a460ff0 [vivi:linked]"),Some(7));
+    assert_eq!(watched("draws: mesh ff2afa5e9a460ff0 + pixel 3084ebdc38f9b9ec"),Some(7));
+    assert_eq!(watched("draws: x [mesh 29f7805ffefc2e63] + pixel other"),Some(0));
+    assert_eq!(watched("draws: mesh ff2afa5e9a460ff00 [vivi:linked]"),None);
+    assert_eq!(watched("draws: vertex x + pixel 29f7805ffefc2e63"),None);
 }
 
 // 553's top pixel program ran behind two different mesh programs. Keep
@@ -1068,6 +1104,22 @@ fn sum_marks_at(sums: &mut QueueSums, marks: &Marks, t: &[u64], hz: u64) {
             && m.sampled && m.scope == mark.scope
         {
             let ticks = t[k + 1].saturating_sub(t[k]);
+            if camera_on() {
+                sums.phases.entry(m.scope.unwrap_or("unattributed")).or_default().record(ticks);
+                if let Some(slot) = watched(&m.name) {
+                    if slot==5 || slot==6 {
+                        let exact=m.name.contains("pixel 3b8e20bfbc47af72");
+                        sums.associations.entry((slot,m.scope.unwrap_or("unattributed"),exact)).or_default().record(ticks);
+                    }
+                    sums.camera[slot].record(ticks, depth::mesh_counts(marks, k as u32));
+                    if m.name.ends_with(" [vivi:linked]") { sums.linked[slot].record(ticks); }
+                    match m.scope {
+                        Some("phase 67") => sums.joined[slot][0].record(ticks),
+                        Some("phase 76: g-buffer, trees") => sums.joined[slot][1].record(ticks),
+                        _ => {}
+                    }
+                }
+            }
             let pair = if let Some((base, bucket)) = family_bucket(&m.name) {
                 let stats = depth::mesh_counts(marks, k as u32);
                 sums.family[bucket].record(ticks, stats);
@@ -1407,6 +1459,7 @@ fn between(queue: usize, late: u64) -> Gaps {
 /// summed over all pipelines by the program of their last stage, the
 /// heaviest thirty.
 pub(crate) fn report() {
+    crate::draw::hybrid::report();
     if !times() {
         return;
     }
@@ -1425,7 +1478,7 @@ pub(crate) fn report() {
             .filter(|&hz| hz != 0);
         let gaps = between(queue, hz.map_or(0, |hz| (hz * SENT_LATE_MS).div_ceil(1000)));
         if let Some(freq) = hz { REPORT_HZ[queue].store(freq, Ordering::Relaxed); }
-        let Some(QueueSums { names: sums, depth, depth_detail, sampled, family, plain_six }) = SUMS[queue].lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        let Some(QueueSums { names: sums, depth, depth_detail, sampled, family, plain_six, camera, phases, joined, linked, associations }) = SUMS[queue].lock().unwrap_or_else(|e| e.into_inner()).take() else {
             continue;
         };
         let Some(hz) = hz else {
@@ -1433,6 +1486,26 @@ pub(crate) fn report() {
         };
         let ms = |ticks: u64| ticks as f64 * 1e3 / hz as f64;
         report_sampled(queue, frames, &ms, sums.get(ORDINARY).map_or(0, |s| s.ticks), sampled);
+        for (slot, (key, cost)) in WATCH.iter().zip(&camera).enumerate() {
+            if cost.total.stretches == 0 { continue; }
+            tracing::info!(target: "larp_gpu::host", queue, frames, mesh_key = *key,
+                intervals = cost.total.stretches, total_ms = ms(cost.total.ticks),
+                phase67_ms = ms(joined[slot][0].ticks), tree_ms = ms(joined[slot][1].ticks),
+                linked_intervals = linked[slot].stretches, linked_ms = ms(linked[slot].ticks),
+                samples = cost.measured.stretches, measured_ms = ms(cost.measured.ticks),
+                ms_invocations = cost.mesh, ms_primitives = cost.primitives, ps_invocations = cost.pixels,
+                "camera mesh sample");
+        }
+        for ((slot,phase,exact),sum) in associations {
+            tracing::info!(target:"larp_gpu::host",queue,mesh_key=WATCH[slot],phase,exact,
+                intervals=sum.stretches,ms=ms(sum.ticks),"mesh phase location");
+        }
+        let mut ranked: Vec<_> = phases.into_iter().collect();
+        ranked.sort_unstable_by_key(|(_,v)| std::cmp::Reverse(v.ticks));
+        for (phase,time) in ranked.iter().take(8) {
+            tracing::info!(target:"larp_gpu::host", queue, frames, phase = *phase,
+                total_ms = ms(time.ticks), intervals = time.stretches, "camera phase sample");
+        }
         for (partner, cost) in PARTNERS.iter().zip(&plain_six) {
             cost.report(queue, &ms, partner);
         }
@@ -1558,7 +1631,7 @@ pub(crate) fn pipeline(p: &crate::pipeline::host::HostPipeline, first_compute: i
             (true, false) => programs.join(" + "),
             (false, true) => "draws".to_owned(),
             (false, false) => {
-                let suffix = if focused() { p.family_label } else { "" };
+                let suffix = if !focused() { "" } else { p.family_label };
                 format!("{DRAWS}{}{suffix}", programs.join(" + "))
             },
         };

@@ -112,9 +112,13 @@ impl Runs {
     }
 }
 
-const MIN_INPUTS: usize = 4096;
+// On R the median peak batch in the dense view recorded 5,553
+// commands, yet not one early send fired. Fragmented small writes
+// consume recording time even when the payload is well below 4 MiB.
+const MIN_INPUTS: usize = 3072;
 const PREFIX_COMMANDS: usize = 1536;
 const TAIL_COMMANDS: usize = 1024;
+const SMALL_COMMANDS: usize = 1792;
 const PREFIX_BYTES: u64 = 4 << 20;
 
 fn prefix(indices: impl ExactSizeIterator<Item = usize>, info: impl Fn(usize) -> Info) -> Option<usize> {
@@ -129,7 +133,7 @@ fn prefix(indices: impl ExactSizeIterator<Item = usize>, info: impl Fn(usize) ->
         let (dst, src, at, offset, len, class) = info(i);
         if class == super::CopyClass::Heap as usize {
             if previous != Some((dst, src, at, offset)) {
-                if cut.is_none() && commands >= PREFIX_COMMANDS && bytes >= PREFIX_BYTES {
+                if cut.is_none() && commands >= PREFIX_COMMANDS && (bytes >= PREFIX_BYTES || commands >= SMALL_COMMANDS) {
                     cut = Some(n);
                     commands = 0;
                 }
@@ -308,7 +312,7 @@ mod tests {
     fn probing_a_large_indexed_run_orders_it_only_once_even_without_a_split() {
         for fragmented in [false, true] {
             let input: Vec<Info> = (0..8192u64).rev().map(|i| {
-                (1, 2 + (i % 3) as usize, i * 8192, i * 4096, if fragmented { 4096 } else { 1 }, 0)
+                (1, 2 + (i % 3) as usize, i * 8192, i * 4096, 4096, if fragmented { 0 } else { 1 })
             }).collect();
             let info = |i: usize| input[i];
             let mut p = prepare(input.len(), info, || vec![(0..input.len()).collect()]);
@@ -386,19 +390,32 @@ mod tests {
     }
 
     #[test]
-    fn prefix_requires_payload_and_a_fragmented_heap_tail() {
+    fn prefix_requires_fragmentation_and_a_substantial_tail() {
         let candidate = |n, size, stride, class| prefix(0..n, |i| {
             (1, 2, i as u64 * size, i as u64 * stride, size, class)
         });
         assert_eq!(candidate(4096, 4096, 8192, 0), Some(PREFIX_COMMANDS));
-        assert_eq!(candidate(4095, 4096, 8192, 0), None);
+        assert_eq!(candidate(MIN_INPUTS-1, 4096, 8192, 0), None);
         assert_eq!(candidate(4096, 4096, 4096, 0), None);
-        assert_eq!(candidate(4096, 256, 4096, 0), None);
+        assert_eq!(candidate(4096, 256, 4096, 0), Some(SMALL_COMMANDS));
         assert_eq!(candidate(4096, 4096, 8192, 1), None);
         assert_eq!(prefix(0..4096, |i| {
             let at = i as u64 * 4096;
             (1, 2, at, if i < 1600 { at * 2 } else { at }, 4096, 0)
         }), None);
+    }
+
+    #[test]
+    fn scopes_never_cross_small_write_folds() {
+        let v:Vec<Info>=(0..6144u64).map(|i|(1,2,i*16,i/2*128+i%2*16,16,0)).collect();
+        let info=|i:usize|v[i];
+        let mut plan=prepare(v.len(),info,||panic!());
+        let cut=plan.heap_prefix(info).unwrap();
+        assert_eq!(cut,(0,SMALL_COMMANDS*2));
+        let mut result=Vec::new();
+        plan.emit_prefix(cut,info,|i,n|result.push((i,n)));
+        plan.emit(0,info,true,|i,n|result.push((i,n)));
+        assert_eq!(result,(0..v.len()).step_by(2).map(|i|(i,32)).collect::<Vec<_>>());
     }
 
     #[test]

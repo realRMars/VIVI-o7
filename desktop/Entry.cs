@@ -13,10 +13,10 @@ using System.Reflection;
 [assembly: AssemblyTitle("VIVI o7")]
 [assembly: AssemblyProduct("VIVI o7")]
 [assembly: AssemblyDescription("VIVI o7 launcher and session tray")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
 
 internal static class Vivi {
-    const string UiHash = "E13D3B1B27423DD1AFFF1BDEEBB529055F000F635CE37D0A08F85D4A441D56A0";
+    const string UiHash = "2B0357DCC7DA65915E2C806F82A8069B2C23A079CEC1E3FAAA8CA7DDE7603986";
     static readonly string Here = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Script = Path.Combine(Here, "Launcher", "VIVI.ps1");
     static string Engine;
@@ -59,7 +59,7 @@ internal static class Vivi {
         if(plan.Length>131072 || !plan.StartsWith(tag,StringComparison.Ordinal))
             throw new InvalidDataException("The session handoff is invalid.");
         var json=new UTF8Encoding(false,true).GetString(Convert.FromBase64String(plan.Substring(tag.Length)));
-        return Player.Run(json,"169D3CED379C4D6CA83D5C1DF920E13319A14BB480C49823E304CA9C9B399F41",started,prepare,out returnId);
+        return Player.Run(json,"F09CF12C8EAAB53F50676B213A389DF9531E506545F35340ACF10F517D7D1D63",started,prepare,out returnId);
     }
     static int Tray(string plan, out string returnId) {
         int result=1;
@@ -113,7 +113,7 @@ internal static class Vivi {
         return result;
     }
     static string LogFolder(string plan) {
-        string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"VIVI o7\Player");
+        string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"VIVI o7 Preview\Player");
         return Path.Combine(root,Preparing(plan)?"preparation":"logs");
     }
     [STAThread]

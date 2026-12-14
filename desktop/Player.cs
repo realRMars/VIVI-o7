@@ -191,7 +191,7 @@ internal static class Player {
         vars["LARP_DSP_DRY_CONVOLUTION"]="1";
         vars["LARP_RESOLUTION"]=OutputMode(s["output_mode"]);
         vars["LARP_BORDERLESS_EXACT"]="1";
-        // Match the 556 shader switches in preparation and play. All writable
+        // Match the 559 shader switches in preparation and play. All writable
         // data belongs to the current player. No prebuilt cache or session script.
         vars["LARP_DIRECT_CONSTANTS"]="0";
         vars["LARP_FP16_FULL"]="1";
@@ -205,6 +205,13 @@ internal static class Player {
         vars["LARP_FG_BACKEND"]="ngx";
         vars["LARP_CROWD_DENSITY"]="0.75";
         vars["LARP_TRAFFIC_DENSITY"]="0.75";
+        // Both preparation and play start with an isolated environment.
+        // The translator checks hardware and the exact two eligible shapes.
+        vars["VIVI_COMPUTE"]="heavy";
+        vars["LARP_GPU_TIMING"]="0";
+        vars["LARP_D3D12_DRED"]="0";
+        vars["LARP_CARD_TIMES"]="0";
+        vars["LARP_TIMING_FOCUS"]="0";
         ApplyExtras(vars,prepare,s["external_mods"],s["mod_order"],s["weather_fix"]);
         return vars;
     }
@@ -251,7 +258,7 @@ internal static class Player {
     }
     public static int Run(string json,string expectedRuntimeHash,Action started,bool prepare,out string returnId) {
         returnId=null;
-        string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"VIVI o7\Player");
+        string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"VIVI o7 Preview\Player");
 #if QA
         root=Environment.GetEnvironmentVariable("VIVI_QA_PLAYER_ROOT");
         Require(!String.IsNullOrEmpty(root));
