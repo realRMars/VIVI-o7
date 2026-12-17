@@ -12,9 +12,11 @@ Download **VIVI-o7-Setup.exe** from the [560 preview](https://github.com/realRMa
 ## From download to Play
 
 1. Run **VIVI-o7-Setup.exe**. Check the prerequisites. The installer itself has no Windows publisher certificate. Compare its SHA-256 with the release checksums before opening. Leave security protections enabled.
-2. In **Support files**, choose **Download** for the verified [LarpCity v1.3.1 Windows FULL archive](https://github.com/larpcity/larp/releases/tag/v1.3.1) or **Choose ZIP** for an existing `larp-v1.3.1-windows-FULL.zip`. **Choose bin folder** accepts the matching unpacked bin folder. Setup verifies and copies eleven support libraries. Use an existing verified archive for offline setup. The installer includes the VIVI runtime and compiled open-source replacements. No manual DLL hunting.
+2. In **Support files**, select **Download** to request the external v1.3.1 Windows FULL support archive. The installer includes the VIVI runtime and compiled shader replacements, but it needs eleven libraries from this specific release. If the download is unavailable, use **Choose ZIP** for a matching local copy or **Choose bin folder** for its extracted bin folder. Setup verifies the files before copying them.
+   - The original ZIP is 133,940,605 bytes. Its SHA-256 is `646510D49837CAD8B7EFC6ADB5B48A7E1ABCAD36DA95A07BEE05CDE66E6DD7A8`.
+   - The support archive has its own version number. Use the VIVI 560 Preview installer for this guide.
 3. Choose your own executable under **Your folders**, or choose it later under **Your system**. The wizard checks the executable and manifest. Full compatibility is determined at launch. Pick a new, writable install folder separate from your content and other builds. Keep the shortcut if you want one.
-4. Open **VIVI o7.exe**. Check the GPU and files under **Your system**. If the runtime needs selecting, use `Runtime\larp.exe` inside the installed VIVI folder. Select **Apply**, then **Play**. Each Play creates its own local session and reuses the same player profile. There is no numbered setup script, extra account or per-session download.
+4. Open **VIVI o7.exe**. Check the GPU and files under **Your system**. If asked to select the runtime, choose the executable in the installed `Runtime` folder. Keep its original filename so the launcher can verify it. Select **Apply**, then **Play**. Each Play creates its own local session and reuses the same player profile. There is no numbered setup script, extra account or per-session download.
 5. First compilation can take a long time. You can use **Prepare shaders** first. It uses a separate temporary profile and shares the cache. Later starts are usually faster. New scenes, driver updates and changes in graphics can still cause compilation.
 6. Close the program normally. The launcher waits in the tray while you play. After the runtime exits it returns to Overview. A short session may have too few samples for the graph. Check the results, then press **Play Again**. Leave the tray helper running while you play. Ending it can interrupt the session.
 
@@ -44,4 +46,4 @@ If verification fails, check the selected paths and the exact support release. I
 
 [Report an issue](https://github.com/realRMars/VIVI-o7/issues). Include VIVI version, hardware, driver, settings, cold or warm cache and the shortest reproduction. Share aggregate numbers and redacted error text only. Keep raw logs, names, personal paths, screenshots, original files, saves and cache private. If the whole PC restarts, stop testing and describe that separately from an application crash.
 
-[Source and credits](https://github.com/realRMars/VIVI-o7/tree/v1.3.1-preview.1) · GPL-3.0-or-later · [Support VIVI](https://buymeacoffee.com/realrmars)
+[Source and license notices](https://github.com/realRMars/VIVI-o7/tree/v1.3.1-preview.1) · GPL-3.0-or-later · [Support VIVI](https://buymeacoffee.com/realrmars)

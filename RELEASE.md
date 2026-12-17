@@ -1,4 +1,4 @@
-[Download the Windows x64 installer](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/VIVI-o7-Setup.exe) · [Checksums](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/SHA256SUMS.txt) · [Setup guide](https://github.com/realRMars/VIVI-o7/blob/v1.3.1-preview.1/INSTALL.md) · [Stable 1.3.0](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.0)
+[Download the Windows x64 installer](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/VIVI-o7-Setup.exe) · [Checksums](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/SHA256SUMS.txt) · [Setup guide](INSTALL.md) · [Stable 1.3.0](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.0)
 
 My semi keeps breaking down. Every time I think I can afford a new laptop fan, the truck finds out I have money. So my broke ass put a check-engine light in VIVI.
 
@@ -16,6 +16,6 @@ Press **F9** until you see the detailed counter. Green means the sampled flags a
 
 The preview is opt-in. Stable installations stay on their usual update channel. The installer has no Windows publisher certificate. Check the SHA-256 before running it.
 
-[What changed and how we measured it](https://github.com/realRMars/VIVI-o7/blob/v1.3.1-preview.1/FINDINGS.md) · [Source](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/VIVI-o7-source.zip) · [Credits](https://github.com/realRMars/VIVI-o7/blob/v1.3.1-preview.1/CREDITS.md) · [Report a problem](https://github.com/realRMars/VIVI-o7/issues)
+[What changed and how we measured it](FINDINGS.md) · [Source](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/VIVI-o7-source.zip) · [Source and license notices](CREDITS.md) · [Report a problem](https://github.com/realRMars/VIVI-o7/issues)
 
 If you try it, tell me your CPU, GPU, driver, settings, whether the cache was warm and what the lights did when it hitched. Please keep personal paths, raw logs, saves and screenshots off the issue tracker.

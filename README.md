@@ -2,7 +2,7 @@
 
 [Download the Windows x64 installer](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/VIVI-o7-Setup.exe) · [Checksums](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/SHA256SUMS.txt) · [Setup guide](https://github.com/realRMars/VIVI-o7/blob/v1.3.1-preview.1/INSTALL.md) · [Stable 1.3.0](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.0)
 
-VIVI o7 is a Windows x64 compatibility runtime and launcher for one supported file layout. It brings together work from LarpCity, VODKA, BandAid and the NoMesh project. The first machine we built it for was an 8 GiB laptop GPU that had a very strong opinion about busy scenery.
+VIVI o7 is a Windows x64 compatibility runtime and launcher for one supported file layout. This preview has its own installation, settings and shader cache. The first machine we built it for was an 8 GiB laptop GPU that had a very strong opinion about busy scenery.
 
 My semi keeps breaking down. Every time I think I can afford a new laptop fan, the truck finds out I have money. So my broke ass put a check-engine light in VIVI.
 
@@ -22,6 +22,6 @@ The RTX 3070 Laptop averaged **21.97 real FPS** in 559, up from 17.33 in 558 wit
 
 My Ryzen 9 5900HX has been throttling intermittently. The drives differed in length and scenery, and the new lights came along after we measured them. I can't tell you which hitches came from the laptop. Your numbers may look different. We're still chasing 30 real FPS.
 
-[Results and tradeoffs](FINDINGS.md) · [Benchmark data](benchmark.json) · [Source build](BUILD.md) · [Credits and notices](CREDITS.md) · [License](LICENSE)
+[Results and tradeoffs](FINDINGS.md) · [Benchmark data](benchmark.json) · [Source build](BUILD.md) · [License notices](CREDITS.md) · [License](LICENSE)
 
 [Report a bug or suggest a change](https://github.com/realRMars/VIVI-o7/issues) · [Buy me a coffee](https://buymeacoffee.com/realrmars)
