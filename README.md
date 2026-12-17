@@ -1,6 +1,6 @@
 # VIVI o7 560 Preview · Check Engine
 
-[Download the Windows x64 installer](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/VIVI-o7-Setup.exe) · [Checksums](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/SHA256SUMS.txt) · [Setup guide](https://github.com/realRMars/VIVI-o7/blob/v1.3.1-preview.1/INSTALL.md) · [Stable 1.3.0](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.0)
+[Download the Windows x64 installer](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/VIVI-o7-Setup.exe) · [Checksums](https://github.com/realRMars/VIVI-o7/releases/download/v1.3.1-preview.1/SHA256SUMS.txt) · [Setup guide](INSTALL.md) · [Stable 1.3.0](https://github.com/realRMars/VIVI-o7/releases/tag/v1.3.0)
 
 VIVI o7 is a Windows x64 compatibility runtime and launcher for one supported file layout. This preview has its own installation, settings and shader cache. The first machine we built it for was an 8 GiB laptop GPU that had a very strong opinion about busy scenery.
 

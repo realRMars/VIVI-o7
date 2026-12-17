@@ -11,7 +11,7 @@ Download **VIVI-o7-Setup.exe** from the [560 preview](https://github.com/realRMa
 
 ## From download to Play
 
-1. Run **VIVI-o7-Setup.exe**. Check the prerequisites. The installer itself has no Windows publisher certificate. Compare its SHA-256 with the release checksums before opening. Leave security protections enabled.
+1. Compare the SHA-256 of **VIVI-o7-Setup.exe** with the release checksums before opening it. The installer has no Windows publisher certificate. Leave security protections enabled. Run the installer and check the prerequisites.
 2. In **Support files**, select **Download** to request the external v1.3.1 Windows FULL support archive. The installer includes the VIVI runtime and compiled shader replacements, but it needs eleven libraries from this specific release. If the download is unavailable, use **Choose ZIP** for a matching local copy or **Choose bin folder** for its extracted bin folder. Setup verifies the files before copying them.
    - The original ZIP is 133,940,605 bytes. Its SHA-256 is `646510D49837CAD8B7EFC6ADB5B48A7E1ABCAD36DA95A07BEE05CDE66E6DD7A8`.
    - The support archive has its own version number. Use the VIVI 560 Preview installer for this guide.
@@ -46,4 +46,4 @@ If verification fails, check the selected paths and the exact support release. I
 
 [Report an issue](https://github.com/realRMars/VIVI-o7/issues). Include VIVI version, hardware, driver, settings, cold or warm cache and the shortest reproduction. Share aggregate numbers and redacted error text only. Keep raw logs, names, personal paths, screenshots, original files, saves and cache private. If the whole PC restarts, stop testing and describe that separately from an application crash.
 
-[Source and license notices](https://github.com/realRMars/VIVI-o7/tree/v1.3.1-preview.1) · GPL-3.0-or-later · [Support VIVI](https://buymeacoffee.com/realrmars)
+[License notices](https://github.com/realRMars/VIVI-o7/blob/codex/vivi-560-preview/CREDITS.md) · [Release source](https://github.com/realRMars/VIVI-o7/tree/v1.3.1-preview.1) · GPL-3.0-or-later · [Support VIVI](https://buymeacoffee.com/realrmars)
