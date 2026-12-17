@@ -4,7 +4,7 @@ For normal installation use [the wizard](INSTALL.md). This page is for developer
 
 ## Runtime source
 
-The complete input is the exact [LarpCity 1.3.1 source](https://github.com/larpcity/larp/archive/01a5913403c77f5f86823079791e963f92998daf.zip) at [01a59134](https://github.com/larpcity/larp/tree/01a5913403c77f5f86823079791e963f92998daf), overlaid with [source](source/). [SOURCE.json](SOURCE.json) lists every replacement and addition, including the applicable third-party notices. No upstream files need deleting. The runtime changes are relative to this pinned commit, independent of the earlier VIVI source snapshots.
+This checkout contains a [source overlay](source/). A complete build also needs the external runtime source at tag `v1.3.1`, commit `01a5913403c77f5f86823079791e963f92998daf`. [SOURCE.json](SOURCE.json) identifies the repository, revision and checksums for the overlay files, including third-party notices. Apply the overlay only to a clean copy of that revision. Keep all other files in place.
 
 Use Windows x64, Git, Rust 1.98.1 for x86_64-pc-windows-msvc, Visual Studio C++ Build Tools and the Windows SDK with dxc.exe. Start with a clean directory. Use a short local path. The commands below assume PowerShell 7 in the root of this checkout.
 
@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 $meta = Get-Content -Raw .\SOURCE.json | ConvertFrom-Json
 $work = Join-Path (Split-Path $PWD -Parent) 'vivi-build-130'
 if (Test-Path -LiteralPath $work) { throw 'Choose a new destination.' }
-git clone --branch v1.3.1 --depth 1 https://github.com/larpcity/larp.git $work
+git clone --branch v1.3.1 --depth 1 $meta.upstream $work
 if ($LASTEXITCODE -or (git -C $work rev-parse HEAD) -cne $meta.upstream_commit) { throw 'Check the upstream revision.' }
 foreach ($f in $meta.files) {
     $from = Join-Path .\source $f.path
@@ -24,7 +24,11 @@ foreach ($f in $meta.files) {
 }
 Push-Location $work
 try {
-    cargo build --release --locked -p larp --bin larp
+    # The single application folder in this overlay names both the package and binary.
+    $entry = @($meta.files.path | Where-Object { $_ -cmatch '^apps/[^/]+/src/main\.rs$' })
+    if ($entry.Count -ne 1) { throw 'Expected a single pinned runtime application.' }
+    $runtime = $entry[0].Split('/')[1]
+    cargo build --release --locked -p $runtime --bin $runtime
     if ($LASTEXITCODE) { throw 'Build failed.' }
 } finally { Pop-Location }
 ```
@@ -43,6 +47,6 @@ $art = Join-Path $HOME 'Downloads\VIVI-o7-win-x64.zip'
 .\desktop\Build.ps1 -Destination 'C:\Dev\vivi-local' -ArtworkZip $art
 ```
 
-The full build creates a separate per-user Windows CNG development signing key on first use. It updates the UI fingerprints, rebuilds the shader inventory, compiles the tray host, signs the update manifest, and embeds the verified bundle in `Output\VIVI-o7-Setup.exe`. The release signing key is private. Locally signed builds have a different trust root. Leave automatic updates off on local builds. To operate a fork, configure your own repository and trust root before distributing it.
+The full desktop build fetches its own copy of the pinned external source. It creates a separate per-user Windows CNG development signing key on first use. It updates the UI fingerprints, rebuilds the shader inventory, compiles the tray host, signs the update manifest, and embeds the verified bundle in `Output\VIVI-o7-Setup.exe`. The release signing key is private. Locally signed builds have a different trust root. Leave automatic updates off on local builds. To operate a fork, configure your own repository and trust root before distributing it.
 
-[License](LICENSE) · [Upstream credits and notices](CREDITS.md) · [Performance and verification](FINDINGS.md)
+[License](LICENSE) · [Source and license notices](CREDITS.md) · [Performance and verification](FINDINGS.md)
