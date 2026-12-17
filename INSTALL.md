@@ -38,4 +38,4 @@ If verification fails, check the selected paths and the exact support release. I
 
 [Report an issue](https://github.com/realRMars/VIVI-o7/issues). Include VIVI version, hardware, driver, settings, cold or warm cache and the shortest reproduction. Share aggregate numbers and redacted error text only. Keep raw logs, names, personal paths, screenshots, original files, saves and cache private. If the whole PC restarts, stop testing and describe that separately from an application crash.
 
-[Source and license notices](https://github.com/realRMars/VIVI-o7/tree/v1.3.0) · GPL-3.0-or-later · [Support VIVI](https://buymeacoffee.com/realrmars)
+[License notices](https://github.com/realRMars/VIVI-o7/blob/main/CREDITS.md) · [Release source](https://github.com/realRMars/VIVI-o7/tree/v1.3.0) · GPL-3.0-or-later · [Support VIVI](https://buymeacoffee.com/realrmars)
